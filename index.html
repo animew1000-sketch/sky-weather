@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky weather — Real-Time Weather with a Sense of Humor</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Animations for the Funny Mascots & Backgrounds */
+        body {
+            transition: background 1s ease-in-out;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Utilities */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        .glass-card-dark {
+            background: rgba(15, 23, 42, 0.35);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        /* Custom Scrollbar for Hourly Forecast */
+        .no-scrollbar::-webkit-scrollbar {
+            height: 6px;
+        }
+        .no-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        .no-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+        }
+
+        /* --- MASCOT KEYFRAME ANIMATIONS --- */
+        
+        /* Sunny: Vibing, spinning rays, sweating */
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes sunBounce {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-8px) scale(1.03); }
+        }
+        @keyframes sweatDrop {
+            0% { transform: translateY(0) scale(0.8); opacity: 0; }
+            30% { opacity: 1; }
+            80% { transform: translateY(22px) scale(1.1); opacity: 1; }
+            100% { transform: translateY(28px) scale(0.5); opacity: 0; }
+        }
+        .animate-spin-slow { transform-origin: 100px 100px; animation: spinSlow 24s linear infinite; }
+        .animate-sun-bounce { animation: sunBounce 3s ease-in-out infinite; }
+        .animate-sweat { animation: sweatDrop 2.2s ease-in infinite; }
+
+        /* Rainy: Dramatic sobbing cloud */
+        @keyframes cloudSob {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-4px) rotate(-1.5deg); }
+            50% { transform: translateY(2px) rotate(1.5deg); }
+            75% { transform: translateY(-3px) rotate(-1deg); }
+        }
+        @keyframes tearStreamLeft {
+            0% { transform: translate(0, 0) scaleY(0.8); opacity: 0.9; }
+            100% { transform: translate(-18px, 45px) scaleY(1.4); opacity: 0; }
+        }
+        @keyframes tearStreamRight {
+            0% { transform: translate(0, 0) scaleY(0.8); opacity: 0.9; }
+            100% { transform: translate(18px, 45px) scaleY(1.4); opacity: 0; }
+        }
+        .animate-sob { transform-origin: center; animation: cloudSob 0.8s ease-in-out infinite; }
+        .animate-tear-l { animation: tearStreamLeft 0.9s linear infinite; }
+        .animate-tear-r { animation: tearStreamRight 0.9s linear infinite 0.45s; }
+
+        /* Thunderstorm: Sneeze buildup and lightning blast */
+        @keyframes thunderSneeze {
+            0%, 70%, 100% { transform: scale(1) translateY(0); }
+            75% { transform: scale(1.08, 0.92) translateY(-6px); } /* Inhale */
+            82% { transform: scale(1.12, 0.88) translateY(-9px); } /* Big Inhale */
+            86% { transform: scale(0.88, 1.15) translateY(8px); } /* ACHOO! */
+            92% { transform: scale(1.03, 0.97) translateY(-2px); }
+        }
+        @keyframes boltFlash {
+            0%, 84%, 93%, 100% { opacity: 0; transform: scale(0.5) translateY(-10px); }
+            86%, 90% { opacity: 1; transform: scale(1.1) translateY(0); }
+        }
+        .animate-sneeze { transform-origin: center; animation: thunderSneeze 4.5s ease-in-out infinite; }
+        .animate-bolt { transform-origin: top center; animation: boltFlash 4.5s ease-out infinite; }
+
+        /* Snowy: Shivering Snowman */
+        @keyframes shiver {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-3px) rotate(-1deg); }
+            40% { transform: translateX(3px) rotate(1deg); }
+            60% { transform: translateX(-3px) rotate(-0.5deg); }
+            80% { transform: translateX(3px) rotate(0.5deg); }
+        }
+        @keyframes teethChatter {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(2px); }
+        }
+        .animate-shiver { transform-origin: bottom center; animation: shiver 0.25s linear infinite; }
+        .animate-chatter { animation: teethChatter 0.15s linear infinite; }
+
+        /* Windy: Blowing cloud & flying toupee */
+        @keyframes windPuff {
+            0%, 100% { transform: scaleX(1); }
+            50% { transform: scaleX(1.08) translateX(4px); }
+        }
+        @keyframes toupeeFly {
+            0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+            40% { transform: translate(35px, -25px) rotate(45deg); opacity: 1; }
+            80% { transform: translate(75px, -10px) rotate(140deg); opacity: 0.8; }
+            100% { transform: translate(95px, 15px) rotate(210deg); opacity: 0; }
+        }
+        .animate-wind-puff { transform-origin: left center; animation: windPuff 1.5s ease-in-out infinite; }
+        .animate-toupee { transform-origin: center; animation: toupeeFly 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite; }
+
+        /* Cloudy: Daydreaming & Floating */
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        @keyframes zzzFloat {
+            0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translate(15px, -25px) scale(1.2); opacity: 0; }
+        }
+        .animate-float { animation: floatGentle 4s ease-in-out infinite; }
+        .animate-zzz-1 { animation: zzzFloat 3s ease-out infinite; }
+        .animate-zzz-2 { animation: zzzFloat 3s ease-out infinite 1.5s; }
+    </style>
+</head>
+<body class="min-h-screen text-white font-sans antialiased selection:bg-white/30 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 relative">
+
+    <!-- Fullscreen Interactive Weather Particles Canvas -->
+    <canvas id="weather-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- Custom Notification Banner (Replaces alert) -->
+    <div id="toast-banner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden transition-all duration-300 transform -translate-y-4 opacity-0">
+        <div class="glass-card-dark px-5 py-3 rounded-2xl flex items-center gap-3 shadow-2xl border border-white/20">
+            <i data-lucide="info" class="w-5 h-5 text-amber-300 shrink-0"></i>
+            <span id="toast-message" class="text-sm font-medium">Notification text</span>
+        </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+        
+        <!-- Top Header & Controls -->
+        <header class="flex flex-col lg:flex-row items-center justify-between gap-4 glass-card rounded-3xl p-4 sm:px-6">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-start">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-orange-500/30">
+                        <i data-lucide="sun-dim" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-display font-extrabold text-xl tracking-tight leading-none">SkyGiggle</h1>
+                        <p class="text-xs text-white/75 font-medium mt-0.5">Live Forecast &amp; Dad Jokes</p>
+                    </div>
+                </div>
+
+                <!-- Mobile Unit Toggle -->
+                <div class="flex lg:hidden items-center bg-black/20 rounded-xl p-1 border border-white/10">
+                    <button onclick="setUnit('C')" id="btn-c-mobile" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow">°C</button>
+                    <button onclick="setUnit('F')" id="btn-f-mobile" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-white/80 hover:text-white">°F</button>
+                </div>
+            </div>
+
+            <!-- Search Bar & Geolocation -->
+            <div class="relative w-full lg:max-w-md flex items-center gap-2">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-white/70 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input 
+                        type="text" 
+                        id="city-search-input" 
+                        placeholder="Search any city (e.g., Tokyo, London, Reykjavik)..." 
+                        autocomplete="off"
+                        class="w-full bg-white/15 hover:bg-white/20 focus:bg-white/25 text-white placeholder-white/65 text-sm rounded-2xl pl-10 pr-4 py-3 outline-none border border-white/20 focus:border-white/50 transition"
+                    >
+                    <!-- Autocomplete Dropdown -->
+                    <div id="search-results" class="hidden absolute left-0 right-0 top-full mt-2 bg-slate-900/95 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl overflow-hidden z-40 max-h-64 overflow-y-auto">
+                    </div>
+                </div>
+                <button 
+                    onclick="getUserLocation()" 
+                    title="Use My Current Location"
+                    class="p-3 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 transition flex items-center justify-center shrink-0"
+                >
+                    <i data-lucide="locate-fixed" class="w-5 h-5 text-white"></i>
+                </button>
+            </div>
+
+            <!-- Desktop Unit Toggle -->
+            <div class="hidden lg:flex items-center bg-black/20 rounded-2xl p-1 border border-white/10">
+                <button onclick="setUnit('C')" id="btn-c-desktop" class="px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-slate-900 shadow">°C</button>
+                <button onclick="setUnit('F')" id="btn-f-desktop" class="px-4 py-2 rounded-xl text-sm font-bold transition text-white/80 hover:text-white">°F</button>
+            </div>
+        </header>
+
+        <!-- Test Weather Mode Bar -->
+        <section class="glass-card rounded-3xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-sm font-semibold">
+                <span class="flex h-2.5 w-2.5 relative">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400"></span>
+                </span>
+                <span>Animation Sky Playground:</span>
+                <span id="mode-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">Live Weather</span>
+            </div>
+            
+            <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+                <button onclick="setWeatherOverride('live')" data-mode="live" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-900 shadow transition">Live</button>
+                <button onclick="setWeatherOverride('sunny')" data-mode="sunny" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 transition">☀️ Sunny</button>
+                <button onclick="setWeatherOverride('rainy')" data-mode="rainy" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 transition">😭 Rainy</button>
+                <button onclick="setWeatherOverride('thunderstorm')" data-mode="thunderstorm" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 transition">🤧 Storm</button>
+                <button onclick="setWeatherOverride('snowy')" data-mode="snowy" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 transition">🥶 Snowy</button>
+                <button onclick="setWeatherOverride('windy')" data-mode="windy" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 transition">💨 Windy</button>
+                <button onclick="setWeatherOverride('cloudy')" data-mode="cloudy" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 transition">😴 Cloudy</button>
+            </div>
+        </section>
+
+        <!-- Hero Section: Current Weather + Funny Mascot + Joke Box -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left 7 Cols: Active Weather & Animated Mascot -->
+            <div class="lg:col-span-7 glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+                <!-- Location & Time Header -->
+                <div class="flex flex-wrap items-start justify-between gap-2 z-10">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="map-pin" class="w-5 h-5 text-amber-300"></i>
+                            <h2 id="location-name" class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Los Angeles, US</h2>
+                        </div>
+                        <p id="current-date" class="text-sm text-white/80 mt-1">Loading local time...</p>
+                    </div>
+                    <span id="weather-condition-pill" class="px-3.5 py-1.5 rounded-2xl bg-white/20 text-sm font-semibold backdrop-blur-md border border-white/20">
+                        Fetching Sky...
+                    </span>
+                </div>
+
+                <!-- Centerpiece: Temperature & Funny Animated SVG Character -->
+                <div class="my-6 flex flex-col sm:flex-row items-center justify-between gap-6 z-10">
+                    <div class="text-center sm:text-left">
+                        <div class="flex items-start justify-center sm:justify-start">
+                            <span id="current-temp" class="font-display font-extrabold text-7xl sm:text-8xl tracking-tighter leading-none">--</span>
+                            <span id="temp-unit-symbol" class="font-display font-bold text-3xl sm:text-4xl mt-2 text-white/80">°C</span>
+                        </div>
+                        <p class="text-base sm:text-lg text-white/90 font-medium mt-3">
+                            Feels like <span id="feels-like" class="font-bold">--°</span> • High <span id="temp-max" class="font-bold">--°</span> / Low <span id="temp-min" class="font-bold">--°</span>
+                        </p>
+                        <p id="mascot-caption" class="text-xs sm:text-sm italic text-amber-200 mt-2 font-medium">
+                            "Sun's out, shades on, SPF 5000 applied."
+                        </p>
+                    </div>
+
+                    <!-- Dynamic Funny Mascot Container -->
+                    <div id="mascot-container" class="w-44 h-44 sm:w-48 sm:h-48 shrink-0 flex items-center justify-center drop-shadow-2xl">
+                        <!-- Injected via JS -->
+                    </div>
+                </div>
+
+                <!-- 6 Key Atmospheric Metrics Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 z-10">
+                    <div class="bg-black/15 rounded-2xl p-3.5 border border-white/10 flex items-center gap-3">
+                        <div class="p-2.5 rounded-xl bg-blue-400/20 text-blue-200">
+                            <i data-lucide="droplets" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-white/70">Humidity</p>
+                            <p id="metric-humidity" class="font-display font-bold text-base sm:text-lg">--%</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/15 rounded-2xl p-3.5 border border-white/10 flex items-center gap-3">
+                        <div class="p-2.5 rounded-xl bg-teal-400/20 text-teal-200">
+                            <i data-lucide="wind" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-white/70">Wind Speed</p>
+                            <p id="metric-wind" class="font-display font-bold text-base sm:text-lg">-- km/h</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/15 rounded-2xl p-3.5 border border-white/10 flex items-center gap-3">
+                        <div class="p-2.5 rounded-xl bg-amber-400/20 text-amber-200">
+                            <i data-lucide="sun" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-white/70">UV Index</p>
+                            <p id="metric-uv" class="font-display font-bold text-base sm:text-lg">--</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/15 rounded-2xl p-3.5 border border-white/10 flex items-center gap-3">
+                        <div class="p-2.5 rounded-xl bg-purple-400/20 text-purple-200">
+                            <i data-lucide="gauge" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-white/70">Pressure</p>
+                            <p id="metric-pressure" class="font-display font-bold text-base sm:text-lg">-- hPa</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/15 rounded-2xl p-3.5 border border-white/10 flex items-center gap-3">
+                        <div class="p-2.5 rounded-xl bg-emerald-400/20 text-emerald-200">
+                            <i data-lucide="eye" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-white/70">Visibility</p>
+                            <p id="metric-visibility" class="font-display font-bold text-base sm:text-lg">-- km</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/15 rounded-2xl p-3.5 border border-white/10 flex items-center gap-3">
+                        <div class="p-2.5 rounded-xl bg-rose-400/20 text-rose-200">
+                            <i data-lucide="cloud-rain" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-white/70">Rain Chance</p>
+                            <p id="metric-precip" class="font-display font-bold text-base sm:text-lg">--%</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right 5 Cols: Funny Weather Jokes & Comedy Corner -->
+            <div class="lg:col-span-5 glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-b from-white/15 to-black/15">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-2xl bg-amber-400/25 border border-amber-300/30 flex items-center justify-center text-xl">
+                                😂
+                            </div>
+                            <div>
+                                <h3 class="font-display font-bold text-lg leading-tight">Meteorological Comedy</h3>
+                                <p id="joke-category-label" class="text-xs text-amber-200 font-medium">Synced to live conditions</p>
+                            </div>
+                        </div>
+                        <button onclick="copyJoke()" title="Copy Joke" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 transition text-white/80 hover:text-white">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Exact Weather Correlation Badge -->
+                    <div class="mb-4">
+                        <div id="joke-match-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-400/20 border border-emerald-300/35 text-emerald-100 text-xs font-semibold shadow-sm">
+                            <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-300 animate-pulse shrink-0"></i>
+                            <span id="joke-match-text">Matched to: Analyzing local skies...</span>
+                        </div>
+                    </div>
+
+                    <!-- Joke Display Card -->
+                    <div class="bg-black/20 rounded-2xl p-5 sm:p-6 border border-white/15 min-h-[185px] flex flex-col justify-center relative">
+                        <span class="text-4xl text-white/20 font-serif absolute top-3 left-4">“</span>
+                        <p id="joke-setup" class="font-display font-bold text-lg sm:text-xl leading-snug text-white mb-3 z-10">
+                            Analyzing your sky for the most accurate weather pun...
+                        </p>
+                        <p id="joke-punchline" class="text-base sm:text-lg text-amber-200 font-semibold leading-relaxed z-10">
+                            Hold onto your umbrella!
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Joke Action Controls -->
+                <div class="mt-6 flex flex-col gap-3">
+                    <button 
+                        onclick="nextJoke()" 
+                        class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-[0.98] text-slate-950 font-display font-extrabold text-sm sm:text-base shadow-lg shadow-orange-500/25 transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        Tell Me Another Joke!
+                    </button>
+                    <p id="joke-counter-label" class="text-center text-xs text-white/65">
+                        Strictly matched to your current weather, temperature &amp; time of day.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hourly Forecast Strip -->
+        <section class="glass-card rounded-3xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="clock" class="w-5 h-5 text-amber-300"></i>
+                    <h3 class="font-display font-bold text-lg">Next 24 Hours</h3>
+                </div>
+                <span class="text-xs text-white/70">Scroll horizontally →</span>
+            </div>
+            <div id="hourly-forecast-container" class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                <!-- Hourly cards injected via JS -->
+            </div>
+        </section>
+
+        <!-- 7-Day Forecast -->
+        <section class="glass-card rounded-3xl p-5 sm:p-6">
+            <div class="flex items-center gap-2 mb-4">
+                <i data-lucide="calendar-days" class="w-5 h-5 text-amber-300"></i>
+                <h3 class="font-display font-bold text-lg">7-Day Forecast</h3>
+            </div>
+            <div id="daily-forecast-container" class="flex flex-col gap-2.5">
+                <!-- Daily rows injected via JS -->
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="text-center text-xs text-white/60 py-2">
+            Powered by Open-Meteo Free Weather &amp; Geocoding API • Built with SkyGiggle Humor Engine
+        </footer>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & CONFIGURATION
+        // ==========================================
+        const state = {
+            lat: 34.0522,
+            lon: -118.2437,
+            cityName: "Los Angeles, US",
+            unit: 'C', // 'C' or 'F'
+            rawWeatherData: null,
+            liveCategory: 'sunny',
+            overrideCategory: 'live', // 'live' or one of the 6 themes
+            activeJokeBucket: 'sunny_mild',
+            jokeCursorByBucket: {}
+        };
+
+        // Rich, granular Weather Joke Database correlated to exact conditions, temperatures, and time of day
+        const JOKES_DB = {
+            scorching_hot: [
+                { setup: "How hot is it outside right now?", punchline: "I just saw a squirrel fanning himself with a dandelion and two trees fighting over a dog!" },
+                { setup: "What do you call a bear caught out in scorching heat like today?", punchline: "A gummy bear!" },
+                { setup: "Why did the sun go to school?", punchline: "To get a little brighter—though honestly, it's already overachieving today!" },
+                { setup: "What did the sizzling pavement say to my sneakers?", punchline: "Stick with me kid, we're melting together!" },
+                { setup: "Why don't sweat droplets ever tell secrets on a hot day?", punchline: "Because they always break out under pressure!" }
+            ],
+            sunny_mild: [
+                { setup: "What does a cloud wear under his raincoat on a nice day like today?", punchline: "Thunderwear—and today he's sunbathing in it!" },
+                { setup: "Why is today's sunny weather so bad at keeping secrets?", punchline: "Because everything always comes to light!" },
+                { setup: "What did the sun say to the ice cube?", punchline: "You're melting my heart!" },
+                { setup: "What’s a sunbeam’s favorite type of music?", punchline: "Heavy metal? No, light rock!" },
+                { setup: "Why did the sunglasses get promoted today?", punchline: "Because they always looked on the bright side!" }
+            ],
+            clear_night: [
+                { setup: "Why did the star get arrested tonight?", punchline: "Because it was a shooting star!" },
+                { setup: "What does the moon do when it gets a haircut?", punchline: "Eclipse it!" },
+                { setup: "Why don't meteorologists trust clear night skies?", punchline: "Because they're always up to something shady after sunset!" },
+                { setup: "How does the night sky hold up its pants?", punchline: "With an asteroid belt!" },
+                { setup: "Why did the cloud go to bed early tonight?", punchline: "Because it was feeling a little under the weather!" }
+            ],
+            partly_cloudy: [
+                { setup: "What did one fluffy cloud say when it bumped into another?", punchline: "Cumulus-me! Watch where you're floating!" },
+                { setup: "How do clouds stay in such great shape?", punchline: "They do cirrus exercise!" },
+                { setup: "What kind of shorts do clouds wear?", punchline: "Thunderpants!" },
+                { setup: "Why are clouds so laid-back on a partly cloudy day?", punchline: "Because they just drift around and let things blow over!" },
+                { setup: "What do you call a cloud that's indecisive about blocking the sun?", punchline: "A maybe-nimbus!" }
+            ],
+            overcast_gloomy: [
+                { setup: "Why did the overcast sky look so dramatic today?", punchline: "Because it was throwing major shade!" },
+                { setup: "Why don't meteorologists ever win arguments on gloomy days?", punchline: "Because their reasoning is always a little hazy!" },
+                { setup: "What do you call a grumpy gray cloud?", punchline: "A storm in the making—don't rain on its parade!" },
+                { setup: "Why did the sun call in sick today?", punchline: "It needed a little cloud cover to catch up on sleep!" },
+                { setup: "What’s an overcast cloud’s favorite hobby?", punchline: "Photobombing sunny forecasts!" }
+            ],
+            foggy_misty: [
+                { setup: "Why did the fog get fired from its job today?", punchline: "Because it mist work!" },
+                { setup: "I tried to catch some fog earlier...", punchline: "I mist!" },
+                { setup: "What do you call a ghost lost in heavy fog?", punchline: "A mist-ery!" },
+                { setup: "Why do frogs love foggy weather?", punchline: "Because it's un-frog-gettable visibility!" },
+                { setup: "What did the lighthouse say to the thick fog?", punchline: "I see right through your shady behavior!" }
+            ],
+            light_drizzle: [
+                { setup: "What do you call a wet bear in a light drizzle?", punchline: "A drizzly bear!" },
+                { setup: "What did one raindrop say to the other?", punchline: "Two’s company, three’s a cloud!" },
+                { setup: "Why did the woman bring a mop outside today?", punchline: "She heard there was going to be a light wet spell!" },
+                { setup: "What’s a raindrop’s favorite dance move?", punchline: "The sprinkle-shuffle!" },
+                { setup: "Why is drizzle the politest form of precipitation?", punchline: "Because it doesn't pour it on too thick!" }
+            ],
+            heavy_rain: [
+                { setup: "What happens when it rains cats and dogs like this?", punchline: "You have to be careful not to step in a poodle!" },
+                { setup: "What falls down rapidly in buckets but never gets hurt?", punchline: "Heavy rain!" },
+                { setup: "Why did the umbrella break up with the rainstorm?", punchline: "It couldn't handle all the emotional downpours!" },
+                { setup: "What do you call a parade of ducks in a downpour?", punchline: "A webbed-foot flash mob!" },
+                { setup: "Why are raindrops so smart during a heavy storm?", punchline: "Because they always come down in brain-storms!" }
+            ],
+            thunderstorm: [
+                { setup: "What do you call a thunderstorm with a bad allergy?", punchline: "A storm that keeps sneezing lightning bolts! Bless you!" },
+                { setup: "Why did the lightning bolt break up with the thundercloud?", punchline: "There was just no spark anymore!" },
+                { setup: "What’s a tornado’s favorite party game?", punchline: "Twister!" },
+                { setup: "Why is thunder always late to the party?", punchline: "Because lightning always steals its flash!" },
+                { setup: "What do you call a lightning bolt that won the lottery?", punchline: "Shockingly rich!" }
+            ],
+            freezing_snow: [
+                { setup: "What do snowmen eat for breakfast on a freezing day like this?", punchline: "Ice Krispies and Frosted Flakes!" },
+                { setup: "What do you get when you cross a snowman and a vampire?", punchline: "Frostbite!" },
+                { setup: "Why was the snowman rummaging through the bag of carrots?", punchline: "He was picking his nose!" },
+                { setup: "What do you call a snowman with a six-pack?", punchline: "An abdominal snowman!" },
+                { setup: "How cold is it outside right now?", punchline: "Even the polar bears are asking for a space heater!" }
+            ],
+            windy_gusty: [
+                { setup: "What did the wind say to the palm tree today?", punchline: "Hold onto your nuts, this ain't no ordinary breeze!" },
+                { setup: "Why are wind turbines such huge fans of today's weather?", punchline: "Because they're literally big fans!" },
+                { setup: "What did one leaf say to the other in this wind?", punchline: "I'm falling for you—at 30 miles an hour!" },
+                { setup: "Why did the toupee file a police report today?", punchline: "It was blown away in a high-speed gust!" },
+                { setup: "What is a windstorm's favorite type of music?", punchline: "Air guitar and heavy gusts!" }
+            ],
+            humid_muggy: [
+                { setup: "How humid is it outside right now?", punchline: "You don't sweat—you just marinate in the air!" },
+                { setup: "Why did my hair triple in size when I stepped outside?", punchline: "Because the humidity decided to give me a free perm!" },
+                { setup: "What do you call walking outside in high humidity?", punchline: "Taking a warm shower with your clothes on!" },
+                { setup: "Why do fish love muggy days like today?", punchline: "Because they can practically swim through the air!" },
+                { setup: "What did the frizzy hair say to the humidity?", punchline: "Stop puffing me up, I'm already at full volume!" }
+            ]
+        };
+
+        // Themes & Funny Mascot SVGs
+        const WEATHER_THEMES = {
+            sunny: {
+                bgGradient: "from-amber-400 via-orange-500 to-rose-500",
+                caption: "\"Sun's out, shades on, sweating pure vitamin D.\"",
+                label: "Sunny & Vibing",
+                svg: `
+                <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">
+                    <!-- Spinning Rays -->
+                    <g class="animate-spin-slow">
+                        <polygon points="100,8 108,32 92,32" fill="#FEF08A"/>
+                        <polygon points="100,192 108,168 92,168" fill="#FEF08A"/>
+                        <polygon points="8,100 32,92 32,108" fill="#FEF08A"/>
+                        <polygon points="192,100 168,92 168,108" fill="#FEF08A"/>
+                        <polygon points="35,35 56,48 48,56" fill="#FDE047"/>
+                        <polygon points="165,165 144,152 152,144" fill="#FDE047"/>
+                        <polygon points="165,35 152,56 144,48" fill="#FDE047"/>
+                        <polygon points="35,165 48,144 56,152" fill="#FDE047"/>
+                    </g>
+                    <!-- Bouncing Sun Body -->
+                    <g class="animate-sun-bounce">
+                        <circle cx="100" cy="100" r="56" fill="#FACC15" stroke="#FEF08A" stroke-width="4"/>
+                        <!-- Rosy Cheeks -->
+                        <ellipse cx="70" cy="112" rx="8" ry="5" fill="#FB7185" opacity="0.75"/>
+                        <ellipse cx="130" cy="112" rx="8" ry="5" fill="#FB7185" opacity="0.75"/>
+                        <!-- Cool Sunglasses -->
+                        <path d="M58,86 L142,86 L138,105 C135,112 112,112 108,104 L104,94 L96,94 L92,104 C88,112 65,112 62,105 Z" fill="#0F172A"/>
+                        <!-- Sunglasses Glare -->
+                        <line x1="68" y1="90" x2="78" y2="103" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="114" y1="90" x2="124" y2="103" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+                        <!-- Smug Smile -->
+                        <path d="M84,122 Q100,136 116,122" fill="none" stroke="#713F12" stroke-width="4.5" stroke-linecap="round"/>
+                        <!-- Animated Sweat Drop -->
+                        <path class="animate-sweat" d="M148,72 C148,72 155,83 155,88 A7,7 0 1,1 141,88 C141,83 148,72 148,72 Z" fill="#38BDF8"/>
+                    </g>
+                </svg>`
+            },
+            rainy: {
+                bgGradient: "from-slate-700 via-blue-800 to-indigo-950",
+                caption: "\"It's not raining, the cloud just watched a sad movie.\"",
+                label: "Dramatically Sobbing",
+                svg: `
+                <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">
+                    <g class="animate-sob">
+                        <!-- Cloud Body -->
+                        <path d="M55,130 L145,130 C165,130 178,115 178,98 C178,82 165,69 149,68 C144,45 123,30 98,30 C71,30 50,50 47,76 C32,80 22,93 22,108 C22,120 35,130 55,130 Z" fill="#CBD5E1" stroke="#F8FAFC" stroke-width="3"/>
+                        <!-- Dramatic Anime Crying Eyes -->
+                        <path d="M68,85 Q78,76 88,85" fill="none" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M112,85 Q122,76 132,85" fill="none" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
+                        <!-- Wailing Mouth -->
+                        <ellipse cx="100" cy="108" rx="14" ry="11" fill="#1E293B"/>
+                        <path d="M92,113 Q100,106 108,113" fill="#FB7185"/>
+                        <!-- Waterfall Tears -->
+                        <path class="animate-tear-l" d="M74,88 Q62,115 55,145" fill="none" stroke="#38BDF8" stroke-width="7" stroke-linecap="round"/>
+                        <path class="animate-tear-r" d="M126,88 Q138,115 145,145" fill="none" stroke="#38BDF8" stroke-width="7" stroke-linecap="round"/>
+                    </g>
+                </svg>`
+            },
+            thunderstorm: {
+                bgGradient: "from-slate-900 via-purple-950 to-slate-900",
+                caption: "\"Ah... ah... ACHOO! Sorry, did I zap your Wi-Fi?\"",
+                label: "Allergic Storm Cloud",
+                svg: `
+                <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">
+                    <!-- Sneezed Lightning Bolt -->
+                    <polygon class="animate-bolt" points="102,115 80,152 98,152 88,188 124,142 104,142" fill="#FACC15" stroke="#FEF08A" stroke-width="2"/>
+                    <!-- Sneezing Dark Storm Cloud -->
+                    <g class="animate-sneeze">
+                        <path d="M52,120 L148,120 C168,120 180,105 180,88 C180,72 167,59 151,58 C146,35 125,20 100,20 C73,20 52,40 49,66 C34,70 24,83 24,98 C24,110 35,120 52,120 Z" fill="#334155" stroke="#64748B" stroke-width="3"/>
+                        <!-- Scrunched Sneezing Eyes (> <) -->
+                        <polyline points="68,72 82,80 68,88" fill="none" stroke="#F8FAFC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="132,72 118,80 132,88" fill="none" stroke="#F8FAFC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <!-- Red Nose -->
+                        <circle cx="100" cy="85" r="7" fill="#F43F5E"/>
+                        <!-- Sneeze Mouth -->
+                        <path d="M86,104 Q100,94 114,104 Q100,114 86,104 Z" fill="#F8FAFC"/>
+                    </g>
+                </svg>`
+            },
+            snowy: {
+                bgGradient: "from-cyan-700 via-sky-800 to-slate-900",
+                caption: "\"B-b-b-brrr! Someone get this snowman a hot cocoa!\"",
+                label: "Freezing & Shivering",
+                svg: `
+                <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">
+                    <g class="animate-shiver">
+                        <!-- Snowman Bottom & Head -->
+                        <circle cx="100" cy="142" r="42" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="3"/>
+                        <circle cx="100" cy="82" r="30" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="3"/>
+                        <!-- Cozy Beanie Hat -->
+                        <path d="M72,68 C72,46 128,46 128,68 Z" fill="#EF4444"/>
+                        <rect x="68" y="64" width="64" height="10" rx="5" fill="#FACC15"/>
+                        <circle cx="100" cy="46" r="8" fill="#FACC15"/>
+                        <!-- Wide Shivering Eyes -->
+                        <circle cx="89" cy="80" r="4.5" fill="#0F172A"/>
+                        <circle cx="111" cy="80" r="4.5" fill="#0F172A"/>
+                        <!-- Carrot Nose -->
+                        <polygon points="100,84 122,89 100,93" fill="#F97316"/>
+                        <!-- Chattering Teeth -->
+                        <rect x="86" y="96" width="28" height="9" rx="3" fill="#0F172A"/>
+                        <line class="animate-chatter" x1="88" y1="100" x2="112" y2="100" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="4 2"/>
+                        <!-- Scarf -->
+                        <path d="M74,108 Q100,118 126,108" fill="none" stroke="#EF4444" stroke-width="10" stroke-linecap="round"/>
+                        <path d="M114,112 L120,138" fill="none" stroke="#EF4444" stroke-width="9" stroke-linecap="round"/>
+                        <!-- Stick Arms Hugging Self -->
+                        <polyline points="58,132 82,126 95,134" fill="none" stroke="#78350F" stroke-width="4" stroke-linecap="round"/>
+                        <polyline points="142,132 118,126 105,134" fill="none" stroke="#78350F" stroke-width="4" stroke-linecap="round"/>
+                    </g>
+                </svg>`
+            },
+            windy: {
+                bgGradient: "from-teal-600 via-emerald-700 to-slate-800",
+                caption: "\"Hold onto your hats, umbrellas, and questionable toupees!\"",
+                label: "Gusty Chaos",
+                svg: `
+                <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">
+                    <!-- Huffing & Puffing Cloud -->
+                    <g class="animate-wind-puff">
+                        <path d="M35,125 L105,125 C120,125 130,112 130,98 C130,85 120,74 107,73 C103,55 87,43 68,43 C47,43 31,59 29,80 C17,83 10,94 10,106 C10,117 20,125 35,125 Z" fill="#E2E8F0"/>
+                        <!-- Squinting Focused Eye -->
+                        <line x1="78" y1="78" x2="94" y2="82" stroke="#1E293B" stroke-width="4" stroke-linecap="round"/>
+                        <!-- Puffed Cheek -->
+                        <circle cx="96" cy="98" r="12" fill="#CBD5E1"/>
+                        <!-- Blowing Lips -->
+                        <ellipse cx="114" cy="98" rx="5" ry="8" fill="#38BDF8"/>
+                    </g>
+                    <!-- Wind Swirls -->
+                    <path d="M125,95 Q155,90 175,102 T195,92" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+                    <path d="M122,110 Q150,118 180,112" fill="none" stroke="#BAE6FD" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+                    <!-- Flying Toupee / Hat! -->
+                    <g class="animate-toupee">
+                        <path d="M115,62 C115,46 148,46 148,62 C142,58 122,58 115,62 Z" fill="#78350F"/>
+                        <path d="M122,52 Q132,42 142,52" fill="none" stroke="#92400E" stroke-width="2"/>
+                    </g>
+                </svg>`
+            },
+            cloudy: {
+                bgGradient: "from-indigo-500 via-slate-600 to-slate-800",
+                caption: "\"Just drifting through life on airplane mode. Zzz...\"",
+                label: "Sleepy & Overcast",
+                svg: `
+                <svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">
+                    <g class="animate-float">
+                        <!-- Fluffy Cloud -->
+                        <path d="M52,135 L148,135 C168,135 182,120 182,102 C182,85 168,72 151,71 C146,47 125,31 100,31 C72,31 50,52 47,79 C31,83 20,96 20,112 C20,125 34,135 52,135 Z" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="3"/>
+                        <!-- Peaceful Sleeping Eyes -->
+                        <path d="M68,92 Q78,100 88,92" fill="none" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M112,92 Q122,100 132,92" fill="none" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+                        <!-- Tiny Yawn / Snooze Mouth -->
+                        <circle cx="100" cy="110" r="6" fill="#94A3B8"/>
+                        <!-- Floating Zzzs -->
+                        <text x="142" y="55" fill="#FDE047" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="20" class="animate-zzz-1">Z</text>
+                        <text x="158" y="38" fill="#FEF08A" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="15" class="animate-zzz-2">z</text>
+                    </g>
+                </svg>`
+            }
+        };
+
+        // ==========================================
+        // 2. CANVAS BACKGROUND PARTICLE ENGINE
+        // ==========================================
+        const canvas = document.getElementById('weather-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let animationFrameId;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function initParticles(category) {
+            particles = [];
+            const count = category === 'rainy' || category === 'thunderstorm' ? 90 :
+                          category === 'snowy' ? 75 :
+                          category === 'windy' ? 35 : 22;
+
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: Math.random() * 4 + 1.5,
+                    speedX: category === 'windy' ? (Math.random() * 8 + 6) :
+                            category === 'rainy' || category === 'thunderstorm' ? -1.5 :
+                            (Math.random() * 1 - 0.5),
+                    speedY: category === 'rainy' || category === 'thunderstorm' ? (Math.random() * 10 + 12) :
+                            category === 'snowy' ? (Math.random() * 2 + 1) :
+                            category === 'windy' ? (Math.random() * 2 - 1) :
+                            (Math.random() * -0.5 - 0.2),
+                    opacity: Math.random() * 0.5 + 0.2,
+                    length: Math.random() * 18 + 10
+                });
+            }
+        }
+
+        function renderCanvasLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const activeCat = getEffectiveCategory();
+
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.opacity;
+
+                if (activeCat === 'rainy' || activeCat === 'thunderstorm') {
+                    // Rain streaks
+                    ctx.strokeStyle = '#BAE6FD';
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + p.speedX * 1.5, p.y + p.length);
+                    ctx.stroke();
+                } else if (activeCat === 'snowy') {
+                    // Snowflakes
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (activeCat === 'windy') {
+                    // Wind lines & flying leaves
+                    ctx.strokeStyle = '#FFFFFF';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + p.length * 2.5, p.y + Math.sin(p.x * 0.02) * 8);
+                    ctx.stroke();
+                } else {
+                    // Sunny / Cloudy floating bokeh orbs
+                    ctx.fillStyle = activeCat === 'sunny' ? '#FEF08A' : '#FFFFFF';
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius * 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // Update position
+                p.x += p.speedX;
+                p.y += p.speedY;
+
+                // Wrap around screen
+                if (p.y > canvas.height + 20) { p.y = -20; p.x = Math.random() * canvas.width; }
+                if (p.y < -30) { p.y = canvas.height + 20; p.x = Math.random() * canvas.width; }
+                if (p.x > canvas.width + 30) { p.x = -30; p.y = Math.random() * canvas.height; }
+                if (p.x < -30) { p.x = canvas.width + 30; p.y = Math.random() * canvas.height; }
+            });
+
+            animationFrameId = requestAnimationFrame(renderCanvasLoop);
+        }
+
+        // ==========================================
+        // 3. OPEN-METEO API & WEATHER MAPPING
+        // ==========================================
+        function mapWmoCodeToCategory(code, windSpeedKmh) {
+            if (code >= 95) return 'thunderstorm';
+            if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snowy';
+            if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rainy';
+            if (windSpeedKmh >= 35) return 'windy';
+            if (code === 0 || code === 1) return 'sunny';
+            return 'cloudy';
+        }
+
+        function getTimeOfDayContext(isoTimeString) {
+            // isoTimeString from Open-Meteo current.time is in local timezone, e.g., "2026-11-30T18:15"
+            let hour = new Date().getHours();
+            if (isoTimeString && isoTimeString.includes('T')) {
+                const parsedHour = parseInt(isoTimeString.split('T')[1].split(':')[0], 10);
+                if (!isNaN(parsedHour)) hour = parsedHour;
+            }
+            if (hour >= 5 && hour < 12) return { label: 'Morning', isNight: false };
+            if (hour >= 12 && hour < 17) return { label: 'Afternoon', isNight: false };
+            if (hour >= 17 && hour < 21) return { label: 'Evening', isNight: false };
+            return { label: 'Night', isNight: true };
+        }
+
+        function determineCorrelatedJokeContext() {
+            const data = state.rawWeatherData;
+            const current = data ? data.current : null;
+            const tempC = current ? current.temperature_2m : 22;
+            const humidity = current ? current.relative_humidity_2m : 50;
+            const windKmh = current ? current.wind_speed_10m : 10;
+            const wmoCode = current ? current.weather_code : 0;
+            const isDay = current && current.is_day !== undefined ? current.is_day === 1 : true;
+            const timeCtx = getTimeOfDayContext(current ? current.time : null);
+
+            const formattedTemp = `${formatTemp(tempC)}°${state.unit}`;
+
+            // If the user is previewing a specific mode in the Animation Playground, correlate strictly to that mode!
+            if (state.overrideCategory !== 'live') {
+                const previewMap = {
+                    sunny: {
+                        bucket: tempC >= 29 ? 'scorching_hot' : 'sunny_mild',
+                        badge: `Playground Preview: Sunny & Warm (${formattedTemp}) • ${timeCtx.label}`
+                    },
+                    rainy: {
+                        bucket: 'heavy_rain',
+                        badge: `Playground Preview: Rainy & Wet (${formattedTemp}) • ${timeCtx.label}`
+                    },
+                    thunderstorm: {
+                        bucket: 'thunderstorm',
+                        badge: `Playground Preview: Thunderstorm (${formattedTemp}) • ${timeCtx.label}`
+                    },
+                    snowy: {
+                        bucket: 'freezing_snow',
+                        badge: `Playground Preview: Freezing & Snowy (${formattedTemp}) • ${timeCtx.label}`
+                    },
+                    windy: {
+                        bucket: 'windy_gusty',
+                        badge: `Playground Preview: Gusty Winds • ${timeCtx.label}`
+                    },
+                    cloudy: {
+                        bucket: 'overcast_gloomy',
+                        badge: `Playground Preview: Overcast Skies (${formattedTemp}) • ${timeCtx.label}`
+                    }
+                };
+                return previewMap[state.overrideCategory] || {
+                    bucket: 'sunny_mild',
+                    badge: `Playground Preview • ${timeCtx.label}`
+                };
+            }
+
+            // LIVE WEATHER CORRELATION ENGINE:
+            // Strictly evaluates current WMO weather code, temperature, humidity, wind, and local time of day
+            const wmoDesc = getWmoDescription(wmoCode);
+
+            // 1. Severe / Active Precipitation first
+            if (wmoCode >= 95) {
+                return {
+                    bucket: 'thunderstorm',
+                    badge: `Matched to: ${wmoDesc} (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+            if ((wmoCode >= 71 && wmoCode <= 77) || wmoCode === 85 || wmoCode === 86 || tempC <= 1) {
+                return {
+                    bucket: 'freezing_snow',
+                    badge: `Matched to: ${wmoDesc} & Freezing (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+            if (wmoCode >= 51 && wmoCode <= 57) {
+                return {
+                    bucket: 'light_drizzle',
+                    badge: `Matched to: ${wmoDesc} (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+            if ((wmoCode >= 61 && wmoCode <= 67) || (wmoCode >= 80 && wmoCode <= 82)) {
+                return {
+                    bucket: 'heavy_rain',
+                    badge: `Matched to: ${wmoDesc} (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+            if (wmoCode === 45 || wmoCode === 48) {
+                return {
+                    bucket: 'foggy_misty',
+                    badge: `Matched to: ${wmoDesc} (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+
+            // 2. High Wind Check
+            if (windKmh >= 32) {
+                return {
+                    bucket: 'windy_gusty',
+                    badge: `Matched to: Windy (${formatWind(windKmh)}, ${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+
+            // 3. Temperature & Humidity Extremes on Clear/Cloudy Days
+            if (tempC >= 29.5) {
+                return {
+                    bucket: 'scorching_hot',
+                    badge: `Matched to: ${wmoDesc} & Hot (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+            if (humidity >= 82 && tempC >= 22) {
+                return {
+                    bucket: 'humid_muggy',
+                    badge: `Matched to: Muggy & ${humidity}% Humidity (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+
+            // 4. Clear Night vs. Sunny Day vs. Partly Cloudy vs. Overcast
+            if (wmoCode === 0 || wmoCode === 1) {
+                if (!isDay || timeCtx.isNight) {
+                    return {
+                        bucket: 'clear_night',
+                        badge: `Matched to: Clear Night (${formattedTemp}) • ${timeCtx.label}`
+                    };
+                }
+                return {
+                    bucket: 'sunny_mild',
+                    badge: `Matched to: ${wmoDesc} (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+
+            if (wmoCode === 2) {
+                return {
+                    bucket: 'partly_cloudy',
+                    badge: `Matched to: Partly Cloudy (${formattedTemp}) • ${timeCtx.label}`
+                };
+            }
+
+            return {
+                bucket: 'overcast_gloomy',
+                badge: `Matched to: ${wmoDesc} (${formattedTemp}) • ${timeCtx.label}`
+            };
+        }
+
+        function getWmoDescription(code) {
+            const map = {
+                0: "Clear Sky", 1: "Mainly Clear", 2: "Partly Cloudy", 3: "Overcast",
+                45: "Foggy", 48: "Rime Fog",
+                51: "Light Drizzle", 53: "Moderate Drizzle", 55: "Dense Drizzle",
+                61: "Slight Rain", 63: "Moderate Rain", 65: "Heavy Rain",
+                71: "Slight Snow", 73: "Moderate Snow", 75: "Heavy Snow", 77: "Snow Grains",
+                80: "Rain Showers", 81: "Heavy Showers", 82: "Violent Showers",
+                85: "Snow Showers", 86: "Heavy Snow Showers",
+                95: "Thunderstorm", 96: "Thunderstorm + Hail", 99: "Severe Thunderstorm"
+            };
+            return map[code] || "Mixed Skies";
+        }
+
+        function getWmoSmallEmoji(code) {
+            if (code >= 95) return "⛈️";
+            if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "❄️";
+            if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "🌧️";
+            if (code === 0 || code === 1) return "☀️";
+            if (code === 2) return "⛅";
+            return "☁️";
+        }
+
+        async function fetchWeather(lat, lon, displayName) {
+            try {
+                state.lat = lat;
+                state.lon = lon;
+                if (displayName) state.cityName = displayName;
+
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,surface_pressure,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability,visibility,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_probability_max&timezone=auto`;
+
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Weather service unavailable");
+                const data = await response.json();
+
+                state.rawWeatherData = data;
+                state.liveCategory = mapWmoCodeToCategory(
+                    data.current.weather_code,
+                    data.current.wind_speed_10m
+                );
+
+                // Reset override to live when searching a new city so user sees real local weather
+                state.overrideCategory = 'live';
+                updateModeButtonsUI();
+                updateUI();
+            } catch (err) {
+                console.error(err);
+                showToast("Couldn't fetch live weather right now. Try another city!");
+            }
+        }
+
+        // ==========================================
+        // 4. UI RENDERING & UNIT CONVERSION
+        // ==========================================
+        function formatTemp(celsius) {
+            if (celsius === null || celsius === undefined) return "--";
+            const val = state.unit === 'C' ? celsius : (celsius * 9 / 5) + 32;
+            return Math.round(val);
+        }
+
+        function formatWind(kmh) {
+            if (kmh === null || kmh === undefined) return "--";
+            if (state.unit === 'C') {
+                return `${Math.round(kmh)} km/h`;
+            } else {
+                return `${Math.round(kmh * 0.621371)} mph`;
+            }
+        }
+
+        function getEffectiveCategory() {
+            return state.overrideCategory === 'live' ? state.liveCategory : state.overrideCategory;
+        }
+
+        function updateUI() {
+            const data = state.rawWeatherData;
+            if (!data) return;
+
+            const current = data.current;
+            const daily = data.daily;
+            const hourly = data.hourly;
+            const activeCategory = getEffectiveCategory();
+            const theme = WEATHER_THEMES[activeCategory];
+
+            // 1. Update Background Gradient & Mascot
+            document.body.className = `min-h-screen text-white font-sans antialiased selection:bg-white/30 bg-gradient-to-br ${theme.bgGradient} relative`;
+            document.getElementById('mascot-container').innerHTML = theme.svg;
+            document.getElementById('mascot-caption').textContent = theme.caption;
+            initParticles(activeCategory);
+
+            // 2. Update Header & Location Info
+            document.getElementById('location-name').textContent = state.cityName;
+            const now = new Date();
+            document.getElementById('current-date').textContent = now.toLocaleDateString('en-US', {
+                weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+
+            const pillText = state.overrideCategory === 'live'
+                ? getWmoDescription(current.weather_code)
+                : `Preview: ${theme.label}`;
+            document.getElementById('weather-condition-pill').textContent = pillText;
+
+            // 3. Temperatures
+            document.getElementById('current-temp').textContent = formatTemp(current.temperature_2m);
+            document.getElementById('temp-unit-symbol').textContent = `°${state.unit}`;
+            document.getElementById('feels-like').textContent = `${formatTemp(current.apparent_temperature)}°`;
+            document.getElementById('temp-max').textContent = `${formatTemp(daily.temperature_2m_max[0])}°`;
+            document.getElementById('temp-min').textContent = `${formatTemp(daily.temperature_2m_min[0])}°`;
+
+            // 4. Atmospheric Metrics
+            // Find closest hourly index for UV & Visibility
+            const currentHourIso = current.time.slice(0, 13);
+            let hourIdx = hourly.time.findIndex(t => t.startsWith(currentHourIso));
+            if (hourIdx === -1) hourIdx = 0;
+
+            const uvVal = hourly.uv_index ? hourly.uv_index[hourIdx] : daily.uv_index_max[0];
+            const visMeters = hourly.visibility ? hourly.visibility[hourIdx] : 10000;
+            const visDisplay = state.unit === 'C'
+                ? `${(visMeters / 1000).toFixed(1)} km`
+                : `${(visMeters / 1609.34).toFixed(1)} mi`;
+
+            document.getElementById('metric-humidity').textContent = `${current.relative_humidity_2m}%`;
+            document.getElementById('metric-wind').textContent = formatWind(current.wind_speed_10m);
+            document.getElementById('metric-uv').textContent = `${uvVal !== undefined ? uvVal.toFixed(1) : '--'}`;
+            document.getElementById('metric-pressure').textContent = `${Math.round(current.surface_pressure)} hPa`;
+            document.getElementById('metric-visibility').textContent = visDisplay;
+            document.getElementById('metric-precip').textContent = `${daily.precipitation_probability_max[0] ?? 0}%`;
+
+            // 5. Render Joke strictly correlated to current weather, temperature & time of day
+            syncCorrelatedJoke(false);
+
+            // 6. Render Hourly Forecast (next 24 hours)
+            const hourlyContainer = document.getElementById('hourly-forecast-container');
+            hourlyContainer.innerHTML = '';
+            for (let i = hourIdx; i < Math.min(hourIdx + 24, hourly.time.length); i++) {
+                const timeStr = hourly.time[i];
+                const hourNum = parseInt(timeStr.split('T')[1].split(':')[0], 10);
+                const formattedHour = i === hourIdx ? 'Now' :
+                    hourNum === 0 ? '12 AM' :
+                    hourNum < 12 ? `${hourNum} AM` :
+                    hourNum === 12 ? '12 PM' : `${hourNum - 12} PM`;
+
+                const pop = hourly.precipitation_probability[i] || 0;
+                const card = document.createElement('div');
+                card.className = `shrink-0 w-20 sm:w-24 rounded-2xl p-3 flex flex-col items-center justify-between gap-2 border transition ${
+                    i === hourIdx ? 'bg-white/25 border-white/40 shadow-lg' : 'bg-black/15 border-white/10 hover:bg-white/15'
+                }`;
+                card.innerHTML = `
+                    <span class="text-xs font-semibold text-white/80">${formattedHour}</span>
+                    <span class="text-2xl my-0.5">${getWmoSmallEmoji(hourly.weather_code[i])}</span>
+                    <span class="font-display font-bold text-base">${formatTemp(hourly.temperature_2m[i])}°</span>
+                    <span class="text-[11px] font-medium text-sky-200 flex items-center gap-0.5">
+                        💧${pop}%
+                    </span>
+                `;
+                hourlyContainer.appendChild(card);
+            }
+
+            // 7. Render 7-Day Forecast
+            const dailyContainer = document.getElementById('daily-forecast-container');
+            dailyContainer.innerHTML = '';
+            const weekMin = Math.min(...daily.temperature_2m_min);
+            const weekMax = Math.max(...daily.temperature_2m_max);
+            const totalRange = Math.max(weekMax - weekMin, 1);
+
+            for (let i = 0; i < daily.time.length; i++) {
+                const dateObj = new Date(daily.time[i] + 'T12:00:00');
+                const dayName = i === 0 ? 'Today' : dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                const minT = daily.temperature_2m_min[i];
+                const maxT = daily.temperature_2m_max[i];
+                const pop = daily.precipitation_probability_max[i] ?? 0;
+
+                // Progress bar positioning
+                const leftPct = ((minT - weekMin) / totalRange) * 100;
+                const widthPct = Math.max(((maxT - minT) / totalRange) * 100, 8);
+
+                const row = document.createElement('div');
+                row.className = 'bg-black/15 hover:bg-white/15 transition rounded-2xl px-4 py-3 border border-white/10 grid grid-cols-12 items-center gap-2';
+                row.innerHTML = `
+                    <div class="col-span-4 sm:col-span-3 font-semibold text-sm truncate">${dayName}</div>
+                    <div class="col-span-3 sm:col-span-3 flex items-center gap-2">
+                        <span class="text-xl">${getWmoSmallEmoji(daily.weather_code[i])}</span>
+                        <span class="text-xs font-semibold text-sky-200">💧${pop}%</span>
+                    </div>
+                    <div class="col-span-5 sm:col-span-6 flex items-center gap-2.5">
+                        <span class="text-xs sm:text-sm text-white/70 font-semibold w-8 text-right">${formatTemp(minT)}°</span>
+                        <div class="flex-1 h-2 bg-black/30 rounded-full relative overflow-hidden">
+                            <div class="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-sky-300 via-amber-300 to-orange-400" style="left: ${leftPct}%; width: ${widthPct}%;"></div>
+                        </div>
+                        <span class="text-xs sm:text-sm font-bold w-8">${formatTemp(maxT)}°</span>
+                    </div>
+                `;
+                dailyContainer.appendChild(row);
+            }
+        }
+
+        // ==========================================
+        // 5. INTERACTIVE CONTROLS & JOKES
+        // ==========================================
+        function setUnit(unit) {
+            state.unit = unit;
+            const activeClasses = ['bg-white', 'text-slate-900', 'shadow'];
+            const inactiveClasses = ['text-white/80', 'hover:text-white'];
+
+            ['desktop', 'mobile'].forEach(device => {
+                const btnC = document.getElementById(`btn-c-${device}`);
+                const btnF = document.getElementById(`btn-f-${device}`);
+                if (unit === 'C') {
+                    btnC.classList.add(...activeClasses);
+                    btnC.classList.remove(...inactiveClasses);
+                    btnF.classList.remove(...activeClasses);
+                    btnF.classList.add(...inactiveClasses);
+                } else {
+                    btnF.classList.add(...activeClasses);
+                    btnF.classList.remove(...inactiveClasses);
+                    btnC.classList.remove(...activeClasses);
+                    btnC.classList.add(...inactiveClasses);
+                }
+            });
+
+            updateUI();
+        }
+
+        function setWeatherOverride(mode) {
+            state.overrideCategory = mode;
+            updateModeButtonsUI();
+            updateUI();
+        }
+
+        function updateModeButtonsUI() {
+            const badge = document.getElementById('mode-badge');
+            if (state.overrideCategory === 'live') {
+                badge.textContent = "Live Weather";
+                badge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/30";
+            } else {
+                badge.textContent = `Testing: ${state.overrideCategory.toUpperCase()}`;
+                badge.className = "text-xs px-2.5 py-0.5 rounded-full bg-amber-400/25 text-amber-200 border border-amber-300/40";
+            }
+
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                if (btn.dataset.mode === state.overrideCategory) {
+                    btn.className = "mode-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900 shadow transition";
+                } else {
+                    btn.className = "mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition";
+                }
+            });
+        }
+
+        function syncCorrelatedJoke(advanceToNext = false) {
+            const context = determineCorrelatedJokeContext();
+            const bucket = context.bucket;
+            const list = JOKES_DB[bucket] || JOKES_DB.sunny_mild;
+
+            // Initialize cursor if seeing this exact weather bucket for the first time
+            if (state.jokeCursorByBucket[bucket] === undefined) {
+                state.jokeCursorByBucket[bucket] = 0;
+            } else if (advanceToNext || state.activeJokeBucket !== bucket) {
+                if (advanceToNext) {
+                    state.jokeCursorByBucket[bucket] = (state.jokeCursorByBucket[bucket] + 1) % list.length;
+                }
+            }
+
+            state.activeJokeBucket = bucket;
+            const idx = state.jokeCursorByBucket[bucket] % list.length;
+            const joke = list[idx];
+
+            document.getElementById('joke-match-text').textContent = context.badge;
+            document.getElementById('joke-setup').textContent = joke.setup;
+            document.getElementById('joke-punchline').textContent = joke.punchline;
+
+            const readableTopic = bucket.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+            document.getElementById('joke-category-label').textContent = `Topic: ${readableTopic}`;
+            document.getElementById('joke-counter-label').textContent = `Joke ${idx + 1} of ${list.length} tailored to your current weather`;
+        }
+
+        function nextJoke() {
+            syncCorrelatedJoke(true);
+        }
+
+        function copyJoke() {
+            const setup = document.getElementById('joke-setup').textContent;
+            const punchline = document.getElementById('joke-punchline').textContent;
+            const badgeText = document.getElementById('joke-match-text').textContent;
+            const fullText = `${setup} — ${punchline} (${badgeText} • SkyGiggle Weather)`;
+            
+            const tempInput = document.createElement('textarea');
+            tempInput.value = fullText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            
+            showToast("Joke copied to clipboard! Go spread the groans.");
+        }
+
+        // ==========================================
+        // 6. GEOCODING CITY SEARCH & GEOLOCATION
+        // ==========================================
+        const searchInput = document.getElementById('city-search-input');
+        const searchResults = document.getElementById('search-results');
+        let searchDebounceTimer;
+
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(searchDebounceTimer);
+            const query = e.target.value.trim();
+            if (query.length < 2) {
+                searchResults.classList.add('hidden');
+                return;
+            }
+            searchDebounceTimer = setTimeout(() => searchCities(query), 300);
+        });
+
+        async function searchCities(query) {
+            try {
+                const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=en&format=json`);
+                const data = await res.json();
+
+                searchResults.innerHTML = '';
+                if (!data.results || data.results.length === 0) {
+                    searchResults.innerHTML = `<div class="px-4 py-3 text-sm text-white/60">No cities found matching "${query}"</div>`;
+                    searchResults.classList.remove('hidden');
+                    return;
+                }
+
+                data.results.forEach(place => {
+                    const label = `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}, ${place.country_code || ''}`;
+                    const item = document.createElement('button');
+                    item.className = "w-full text-left px-4 py-3 hover:bg-white/15 transition flex items-center justify-between border-b border-white/10 last:border-none";
+                    item.innerHTML = `
+                        <div>
+                            <p class="text-sm font-semibold text-white">${place.name}</p>
+                            <p class="text-xs text-white/65">${place.admin1 ? place.admin1 + ', ' : ''}${place.country || ''}</p>
+                        </div>
+                        <span class="text-xs font-mono text-white/50">${place.latitude.toFixed(1)}°, ${place.longitude.toFixed(1)}°</span>
+                    `;
+                    item.onclick = () => {
+                        searchInput.value = '';
+                        searchResults.classList.add('hidden');
+                        fetchWeather(place.latitude, place.longitude, `${place.name}, ${place.country_code || ''}`);
+                    };
+                    searchResults.appendChild(item);
+                });
+
+                searchResults.classList.remove('hidden');
+            } catch (err) {
+                console.error("Geocoding error:", err);
+            }
+        }
+
+        // Hide dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                searchResults.classList.add('hidden');
+            }
+        });
+
+        function getUserLocation() {
+            if (!navigator.geolocation) {
+                showToast("Geolocation is not supported by your browser.");
+                return;
+            }
+            showToast("Pinpointing your coordinates...");
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                    const { latitude, longitude } = pos.coords;
+                    // Reverse lookup via BigDataCloud free client API or fallback label
+                    let locationLabel = "Your Current Location";
+                    try {
+                        const revRes = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
+                        const revData = await revRes.json();
+                        if (revData.city || revData.locality) {
+                            locationLabel = `${revData.city || revData.locality}, ${revData.countryCode || ''}`;
+                        }
+                    } catch (e) { /* Ignore reverse geocode failure */ }
+                    fetchWeather(latitude, longitude, locationLabel);
+                },
+                () => {
+                    showToast("Location access denied. Showing default city!");
+                }
+            );
+        }
+
+        function showToast(msg) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-message').textContent = msg;
+            banner.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                banner.classList.remove('-translate-y-4', 'opacity-0');
+            });
+            setTimeout(() => {
+                banner.classList.add('-translate-y-4', 'opacity-0');
+                setTimeout(() => banner.classList.add('hidden'), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // 7. INITIALIZE APP
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderCanvasLoop();
+            fetchWeather(state.lat, state.lon, state.cityName);
+        });
+    </script>
+</body>
+</html>
