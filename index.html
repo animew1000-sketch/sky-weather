@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sky weather — Live Weather & Comedy</title>
+  <title>Sky Weather — Live Weather & Comedy</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -261,9 +261,9 @@
         <div class="my-6 flex flex-col sm:flex-row items-center justify-center gap-6 bg-slate-950/30 rounded-2xl p-5 border border-white/10">
           <div id="mascot-container" class="w-36 h-36 flex items-center justify-center shrink-0"></div>
           <div class="text-center sm:text-left">
-            <p id="mascot-title" class="text-lg font-bold text-amber-300">Sunscreen Enthusiast</p>
+            <p id="mascot-title" class="text-lg font-bold text-amber-300">Cool-Guy Sun</p>
             <p id="mascot-caption" class="text-sm text-slate-200/90 mt-1 leading-relaxed">
-              "I'm sweating just looking at the UV index. Hydrate or evaporate!"
+              "Sunglasses on, UV rays blazing. Don't forget SPF 50!"
             </p>
           </div>
         </div>
@@ -492,12 +492,10 @@
             </g>
             <circle cx="70" cy="70" r="38" fill="#f59e0b"/>
             <circle cx="70" cy="70" r="33" fill="#fbbf24"/>
-            <!-- Sunglasses -->
             <rect x="44" y="56" width="22" height="14" rx="4" fill="#0f172a"/>
             <rect x="74" y="56" width="22" height="14" rx="4" fill="#0f172a"/>
             <line x1="66" y1="61" x2="74" y2="61" stroke="#0f172a" stroke-width="3"/>
             <path d="M56 82 Q70 94 84 82" stroke="#78350f" stroke-width="4" fill="none" stroke-linecap="round"/>
-            <!-- Sweat Drop -->
             <path class="anim-sweat" d="M104 48 Q109 58 104 62 Q99 58 104 48 Z" fill="#38bdf8"/>
           </svg>`
       },
@@ -508,11 +506,9 @@
           <svg viewBox="0 0 140 140" class="w-32 h-32 anim-float">
             <path d="M38 88 H104 A22 22 0 0 0 100 45 A28 28 0 0 0 47 38 A24 24 0 0 0 38 88 Z" fill="#94a3b8"/>
             <path d="M40 84 H102 A20 20 0 0 0 98 46 A25 25 0 0 0 49 40 A21 21 0 0 0 40 84 Z" fill="#cbd5e1"/>
-            <!-- Sad Eyes -->
             <circle cx="57" cy="60" r="4" fill="#1e293b"/>
             <circle cx="83" cy="60" r="4" fill="#1e293b"/>
             <path d="M60 76 Q70 67 80 76" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-            <!-- Waterfall Tears -->
             <rect class="anim-tear" x="54" y="65" width="5" height="18" rx="2.5" fill="#38bdf8"/>
             <rect class="anim-tear" x="81" y="65" width="5" height="18" rx="2.5" fill="#38bdf8"/>
           </svg>`
@@ -526,7 +522,6 @@
             <path d="M50 54 L62 60 L50 66" stroke="#f8fafc" stroke-width="3" fill="none" stroke-linecap="round"/>
             <path d="M90 54 L78 60 L90 66" stroke="#f8fafc" stroke-width="3" fill="none" stroke-linecap="round"/>
             <ellipse cx="70" cy="72" rx="8" ry="6" fill="#0f172a"/>
-            <!-- Lightning Sneeze -->
             <polygon class="anim-bolt" points="72,82 58,104 70,104 62,128 88,98 74,98" fill="#facc15"/>
           </svg>`
       },
@@ -537,12 +532,10 @@
           <svg viewBox="0 0 140 140" class="w-32 h-32 anim-shiver">
             <circle cx="70" cy="96" r="28" fill="#f8fafc"/>
             <circle cx="70" cy="54" r="20" fill="#ffffff"/>
-            <!-- Scarf -->
             <rect x="52" y="70" width="36" height="8" rx="4" fill="#ef4444"/>
             <rect x="76" y="74" width="8" height="20" rx="3" fill="#dc2626"/>
             <circle cx="63" cy="49" r="3" fill="#0f172a"/>
             <circle cx="77" cy="49" r="3" fill="#0f172a"/>
-            <!-- Carrot Nose -->
             <polygon points="70,53 88,57 70,60" fill="#f97316"/>
             <path d="M60 63 L64 61 L68 63 L72 61 L76 63 L80 61" stroke="#0f172a" stroke-width="2" fill="none"/>
           </svg>`
@@ -553,7 +546,6 @@
         svg: `
           <svg viewBox="0 0 140 140" class="w-32 h-32 anim-float">
             <path d="M34 84 H98 A20 20 0 0 0 94 45 A26 26 0 0 0 44 38 A22 22 0 0 0 34 84 Z" fill="#e2e8f0"/>
-            <!-- Flying Toupee -->
             <path class="anim-toupee" d="M52 24 Q70 10 88 24 Q70 28 52 24 Z" fill="#78350f"/>
             <circle cx="58" cy="56" r="3.5" fill="#0f172a"/>
             <circle cx="76" cy="56" r="3.5" fill="#0f172a"/>
@@ -777,7 +769,6 @@
       const isDay = current.is_day;
       const timeOfDay = getTimeOfDayLabel(current.time);
 
-      // Current hour index for UV, Rain %, Visibility
       const currentHourIndex = hourly.time.findIndex((t) => t.slice(0, 13) === current.time.slice(0, 13));
       const idx = currentHourIndex >= 0 ? currentHourIndex : 0;
       const uv = hourly.uv_index[idx] ?? 0;
@@ -800,7 +791,6 @@
       document.getElementById("metric-pressure").textContent = `${Math.round(pressure)} hPa`;
       document.getElementById("metric-visibility").textContent = visText;
 
-      // Visual & Joke Sync
       if (activeOverrideMode === "live") {
         const derivedMode = deriveModeFromWeather(code, windMph, tempF);
         applyVisualMode(derivedMode, isDay);
@@ -865,17 +855,29 @@
       }
     }
 
-    // --- Fetch Open-Meteo Weather ---
+    // --- Fetch Open-Meteo Weather with Click-to-Retry ---
     async function loadWeather(lat, lon, name, country) {
       currentLocation = { lat, lon, name, country };
+      const locationEl = document.getElementById("location-name");
+      locationEl.textContent = "Loading forecast...";
+
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code,visibility,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`;
 
       try {
         const res = await fetch(url);
-        currentWeatherData = await res.json();
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.current) throw new Error("Missing forecast data");
+        currentWeatherData = data;
+        locationEl.onclick = null;
+        locationEl.classList.remove("cursor-pointer", "underline");
         renderDashboard();
       } catch (err) {
-        document.getElementById("location-name").textContent = "Network Error — Retry";
+        locationEl.textContent = "Network Error — Click to Retry";
+        locationEl.classList.add("cursor-pointer", "underline");
+        locationEl.onclick = () => loadWeather(lat, lon, name, country);
+        document.getElementById("local-time").textContent =
+          `Could not reach Open-Meteo (${err.message}). Check VPN or connection.`;
       }
     }
 
@@ -921,7 +923,8 @@
             .join("");
           searchResults.classList.remove("hidden");
         } catch (e) {
-          console.error(e);
+          searchResults.innerHTML = `<div class="p-3.5 text-sm text-rose-300">Search error — check connection or VPN</div>`;
+          searchResults.classList.remove("hidden");
         }
       }, 280);
     });
@@ -944,7 +947,7 @@
     document.getElementById("geo-btn").addEventListener("click", () => {
       if (!navigator.geolocation) return alert("Geolocation is not supported by your browser.");
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
+        (pos) => {
           const { latitude, longitude } = pos.coords;
           loadWeather(latitude, longitude, "My Location", "GPS");
         },
@@ -977,6 +980,7 @@
     });
 
     // --- Initial Boot ---
+    applyVisualMode("sunny", 1);
     loadWeather(currentLocation.lat, currentLocation.lon, currentLocation.name, currentLocation.country);
   </script>
 </body>
