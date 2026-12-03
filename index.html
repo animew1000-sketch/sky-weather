@@ -172,7 +172,7 @@
           <div id="search-results" class="hidden"></div>
         </div>
 
-        <button id="geo-btn" title="Use GPS Location" class="p-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 transition active:scale-95">
+        <button id="geo-btn" title="Refresh Exact GPS Location" class="p-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 transition active:scale-95">
           <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
@@ -264,8 +264,8 @@
         <div class="lg:col-span-6 flex flex-col justify-between">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h2 id="location-name" class="text-3xl font-bold tracking-tight">Los Angeles, United States</h2>
-              <p id="local-time" class="text-sm text-slate-300 mt-1">Loading local time...</p>
+              <h2 id="location-name" class="text-3xl font-bold tracking-tight">Locating you...</h2>
+              <p id="local-time" class="text-sm text-slate-300 mt-1">Requesting exact GPS coordinates...</p>
               <span id="condition-badge" class="inline-block mt-3 px-3.5 py-1 rounded-full text-xs font-semibold bg-white/15 border border-white/20">
                 Clear Sky
               </span>
@@ -283,7 +283,7 @@
             <div class="text-center sm:text-left">
               <p id="mascot-title" class="text-lg font-bold text-amber-300">Cool-Guy Sun</p>
               <p id="mascot-caption" class="text-sm text-slate-200/90 mt-1 leading-relaxed">
-                "Sunglasses on, UV rays blazing. Don't forget SPF 50!"
+                Sunglasses on, UV rays blazing. Don't forget SPF 50!
               </p>
             </div>
           </div>
@@ -685,7 +685,8 @@
     let useFahrenheit = true;
     let currentWeatherData = null;
     let currentAirData = null;
-    let currentLocation = { name: "Los Angeles", country: "United States", lat: 34.0522, lon: -118.2437 };
+    const FALLBACK_LOCATION = { name: "Los Angeles", country: "United States", lat: 34.0522, lon: -118.2437 };
+    let currentLocation = { ...FALLBACK_LOCATION };
     let activeOverrideMode = "live";
 
     const DEFAULT_SAVED = [
@@ -817,7 +818,7 @@
 
     function initRadarMap(lat, lon) {
       if (!radarMap) {
-        radarMap = L.map("radar-map", { zoomControl: true }).setView([lat, lon], 6);
+        radarMap = L.map("radar-map", { zoomControl: true }).setView([lat, lon], 7);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution: "&copy; OpenStreetMap contributors",
           maxZoom: 18,
@@ -831,7 +832,7 @@
         }).addTo(radarMap);
         fetchRainViewerFrames();
       } else {
-        radarMap.setView([lat, lon], 6);
+        radarMap.setView([lat, lon], 7);
         radarMarker.setLatLng([lat, lon]);
       }
     }
@@ -1192,7 +1193,58 @@
     }
 
     // =========================================================================
-    // 9. SEARCH AUTOCOMPLETE, GPS, PLAYGROUND & KEYBOARD SHORTCUTS
+    // 9. EXACT GEOLOCATION & REVERSE GEOCODING
+    // =========================================================================
+    async function reverseGeocodeCoords(lat, lon) {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=14`
+        );
+        if (!res.ok) throw new Error("Reverse geocode failed");
+        const data = await res.json();
+        const addr = data.address || {};
+        const placeName =
+          addr.neighbourhood ||
+          addr.suburb ||
+          addr.city ||
+          addr.town ||
+          addr.village ||
+          data.name ||
+          `${lat.toFixed(3)}°, ${lon.toFixed(3)}°`;
+        const regionOrCountry = addr.state || addr.country || "GPS";
+        return { name: placeName, country: regionOrCountry };
+      } catch (e) {
+        return { name: `${lat.toFixed(3)}°, ${lon.toFixed(3)}°`, country: "Exact GPS" };
+      }
+    }
+
+    function requestExactLocation(onFallback) {
+      if (!navigator.geolocation) {
+        if (onFallback) onFallback();
+        return;
+      }
+      document.getElementById("location-name").textContent = "Getting exact GPS...";
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const place = await reverseGeocodeCoords(latitude, longitude);
+          activeOverrideMode = "live";
+          updateModeButtons();
+          loadAllLocationData(latitude, longitude, place.name, place.country);
+        },
+        (err) => {
+          if (onFallback) {
+            onFallback();
+          } else {
+            alert("Location access denied or timed out. Search for a city or enable GPS permissions.");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    // =========================================================================
+    // 10. SEARCH AUTOCOMPLETE, GPS BUTTON, PLAYGROUND & KEYBOARD SHORTCUTS
     // =========================================================================
     const cityInput = document.getElementById("city-input");
     const searchResults = document.getElementById("search-results");
@@ -1226,13 +1278,7 @@
     };
     document.addEventListener("click", (e) => { if (!e.target.closest(".search-container")) searchResults.classList.add("hidden"); });
 
-    document.getElementById("geo-btn").addEventListener("click", () => {
-      if (!navigator.geolocation) return alert("Geolocation is not supported.");
-      navigator.geolocation.getCurrentPosition(
-        (pos) => loadAllLocationData(pos.coords.latitude, pos.coords.longitude, "My Location", "GPS"),
-        () => alert("Location permission denied. Search by city name instead.")
-      );
-    });
+    document.getElementById("geo-btn").addEventListener("click", () => requestExactLocation(null));
 
     document.getElementById("unit-toggle").addEventListener("click", () => { useFahrenheit = !useFahrenheit; renderDashboard(); });
 
@@ -1259,11 +1305,13 @@
       else if (e.key.toLowerCase() === "v") { speakForecast(); }
     });
 
-    // --- Initial Startup ---
+    // --- Initial Startup: Request Exact GPS Immediately with Fallback ---
     applyVisualMode("sunny", 1);
     renderSavedCities();
     populateCompareDropdown();
-    loadAllLocationData(currentLocation.lat, currentLocation.lon, currentLocation.name, currentLocation.country);
+    requestExactLocation(() => {
+      loadAllLocationData(FALLBACK_LOCATION.lat, FALLBACK_LOCATION.lon, FALLBACK_LOCATION.name, FALLBACK_LOCATION.country);
+    });
   </script>
 </body>
 </html>
