@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SkyGiggle — Live Weather, Radar, Voice & Comedy</title>
+  <title>Sky-weather — Live Weather, Radar, Voice & Comedy</title>
 
   <!-- PWA & Mobile Home-Screen Meta Tags -->
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="SkyGiggle" />
+  <meta name="apple-mobile-web-app-title" content="Sky-weather" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link id="pwa-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230ea5e9'/%3E%3Ccircle cx='90' cy='80' r='36' fill='%23fbbf24'/%3E%3Cpath d='M48 125h84a20 20 0 0 0-4-39 26 26 0 0 0-50-7 22 22 0 0 0-30 46z' fill='%23ffffff'/%3E%3C/svg%3E" />
   <link id="pwa-manifest" rel="manifest" href="" />
@@ -95,12 +95,16 @@
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
     }
 
-    /* Leaflet map container height */
+    /* Leaflet map container height & dark-mode tile filter */
     #radar-map {
       height: 290px;
       width: 100%;
       border-radius: 1rem;
       z-index: 5;
+    }
+
+    .osm-dark-tiles {
+      filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(95%) saturate(75%);
     }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -135,7 +139,7 @@
             ⛅
           </div>
           <div>
-            <h1 class="text-2xl font-extrabold tracking-tight leading-none">SkyGiggle</h1>
+            <h1 class="text-2xl font-extrabold tracking-tight leading-none">Sky-weather</h1>
             <p class="text-xs text-sky-200/80 mt-0.5">Live Weather, Radar, Voice &amp; Comedy</p>
           </div>
         </div>
@@ -388,7 +392,6 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <!-- Create Custom Joke Form -->
         <form id="custom-joke-form" class="lg:col-span-6 bg-slate-950/35 rounded-2xl p-4 border border-white/10 space-y-3">
           <p class="text-xs font-bold uppercase tracking-wider text-amber-300">Add a Custom Weather Joke</p>
           <div>
@@ -416,7 +419,6 @@
           </button>
         </form>
 
-        <!-- Saved Favorites List -->
         <div class="lg:col-span-6 bg-slate-950/35 rounded-2xl p-4 border border-white/10">
           <p class="text-xs font-bold uppercase tracking-wider text-rose-300 mb-3">❤️ Saved Favorite Jokes</p>
           <div id="favorites-list" class="space-y-2.5 max-h-60 overflow-y-auto pr-1 text-xs">
@@ -568,8 +570,8 @@
     // =========================================================================
     (function setupPWAAndOfflineWorker() {
       const manifest = {
-        name: "SkyGiggle Weather & Comedy",
-        short_name: "SkyGiggle",
+        name: "Sky-weather Weather & Comedy",
+        short_name: "Sky-weather",
         start_url: ".",
         display: "standalone",
         background_color: "#0f172a",
@@ -599,10 +601,9 @@
       installDesktop.addEventListener("click", handleInstall);
       installMobile.addEventListener("click", handleInstall);
 
-      // Register a lightweight Service Worker so static assets are cached offline
       if ("serviceWorker" in navigator) {
         const swCode = `
-          const CACHE = "skygiggle-v1";
+          const CACHE = "Sky-weather-v1";
           self.addEventListener("install", (e) => {
             e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"]).catch(() => {})));
           });
@@ -833,9 +834,9 @@
       { name: "London", country: "United Kingdom", lat: 51.5072, lon: -0.1276 },
       { name: "New York", country: "United States", lat: 40.7128, lon: -74.0060 }
     ];
-    let savedCities = JSON.parse(localStorage.getItem("skygiggle_saved_cities") || "null") || DEFAULT_SAVED;
-    let favoriteJokes = JSON.parse(localStorage.getItem("skygiggle_fav_jokes") || "[]");
-    let customJokesByCat = JSON.parse(localStorage.getItem("skygiggle_custom_jokes") || "{}");
+    let savedCities = JSON.parse(localStorage.getItem("Sky-weather_saved_cities") || "null") || DEFAULT_SAVED;
+    let favoriteJokes = JSON.parse(localStorage.getItem("Sky-weather_fav_jokes") || "[]");
+    let customJokesByCat = JSON.parse(localStorage.getItem("Sky-weather_custom_jokes") || "{}");
     let compareTargetCity = null;
     let compareWeatherData = null;
     let compareAirData = null;
@@ -946,7 +947,7 @@
 
     window.removeFavorite = function (idx) {
       favoriteJokes.splice(idx, 1);
-      localStorage.setItem("skygiggle_fav_jokes", JSON.stringify(favoriteJokes));
+      localStorage.setItem("Sky-weather_fav_jokes", JSON.stringify(favoriteJokes));
       renderFavoritesList();
       if (currentJokePool.length) updateFavoriteButtonState(currentJokePool[jokeIndex % currentJokePool.length]);
     };
@@ -957,7 +958,7 @@
       const idx = favoriteJokes.findIndex((f) => f.setup === joke.setup && f.punchline === joke.punchline);
       if (idx >= 0) favoriteJokes.splice(idx, 1);
       else favoriteJokes.unshift(joke);
-      localStorage.setItem("skygiggle_fav_jokes", JSON.stringify(favoriteJokes));
+      localStorage.setItem("Sky-weather_fav_jokes", JSON.stringify(favoriteJokes));
       updateFavoriteButtonState(joke);
       renderFavoritesList();
     });
@@ -976,7 +977,6 @@
       setTimeout(() => (btn.textContent = "📋 Copy"), 1500);
     });
 
-    // Joke Studio Modal Toggle & Custom Joke Submission
     const studioPanel = document.getElementById("joke-studio-panel");
     document.getElementById("open-studio-btn").addEventListener("click", () => {
       studioPanel.classList.toggle("hidden");
@@ -993,7 +993,7 @@
 
       if (!customJokesByCat[cat]) customJokesByCat[cat] = [];
       customJokesByCat[cat].unshift({ setup, punchline });
-      localStorage.setItem("skygiggle_custom_jokes", JSON.stringify(customJokesByCat));
+      localStorage.setItem("Sky-weather_custom_jokes", JSON.stringify(customJokesByCat));
 
       currentJokePool = getJokesForCategory(cat);
       jokeIndex = 0;
@@ -1108,7 +1108,7 @@
     }
 
     // =========================================================================
-    // NOTE 7: LEAFLET + RAINVIEWER RADAR MAP (HASH-BASED PATHS, ZOOM <= 7)
+    // NOTE 7: LEAFLET + OPENSTREETMAP + RAINVIEWER RADAR MAP (NO API KEY)
     // =========================================================================
     let radarMap = null;
     let radarMarker = null;
@@ -1121,9 +1121,10 @@
     function initRadarMap(lat, lon) {
       if (!radarMap) {
         radarMap = L.map("radar-map", { zoomControl: true }).setView([lat, lon], 6);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-          attribution: "&copy; OpenStreetMap &copy; CARTO",
-          maxZoom: 18
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 18,
+          className: "osm-dark-tiles"
         }).addTo(radarMap);
         radarMarker = L.circleMarker([lat, lon], {
           radius: 7,
@@ -1138,8 +1139,6 @@
       }
     }
 
-    // RainViewer v2 weather-maps.json provides `host` and hash-based `path` values;
-    // maxNativeZoom: 7 avoids missing high-zoom radar tiles.
     async function fetchRainViewerFrames() {
       try {
         const res = await fetch("https://api.rainviewer.com/public/weather-maps.json");
@@ -1350,11 +1349,11 @@
         .join("");
     }
     window.loadSavedCity = (i) => { if (savedCities[i]) { activeOverrideMode = "live"; updateModeButtons(); loadAllLocationData(savedCities[i].lat, savedCities[i].lon, savedCities[i].name, savedCities[i].country); } };
-    window.removeSavedCity = (i) => { savedCities.splice(i, 1); localStorage.setItem("skygiggle_saved_cities", JSON.stringify(savedCities)); renderSavedCities(); populateCompareDropdown(); };
+    window.removeSavedCity = (i) => { savedCities.splice(i, 1); localStorage.setItem("Sky-weather_saved_cities", JSON.stringify(savedCities)); renderSavedCities(); populateCompareDropdown(); };
     document.getElementById("save-current-btn").addEventListener("click", () => {
       if (!savedCities.some((c) => Math.abs(c.lat - currentLocation.lat) < 0.05 && Math.abs(c.lon - currentLocation.lon) < 0.05)) {
         savedCities.unshift({ ...currentLocation });
-        localStorage.setItem("skygiggle_saved_cities", JSON.stringify(savedCities));
+        localStorage.setItem("Sky-weather_saved_cities", JSON.stringify(savedCities));
         renderSavedCities();
         populateCompareDropdown();
       }
@@ -1562,7 +1561,6 @@
       btn.addEventListener("click", () => { activeOverrideMode = btn.dataset.mode; updateModeButtons(); renderDashboard(); });
     });
 
-    // Global Keyboard Shortcuts (ignored when typing inside an input/select)
     document.addEventListener("keydown", (e) => {
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
