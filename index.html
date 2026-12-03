@@ -2,16 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sky weather — Live Weather & Comedy</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>sky weather — Live Weather, Radar, Voice & Comedy</title>
+
+  <!-- PWA & Mobile Home-Screen Meta Tags -->
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="sky weather" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link id="pwa-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230ea5e9'/%3E%3Ccircle cx='90' cy='80' r='36' fill='%23fbbf24'/%3E%3Cpath d='M48 125h84a20 20 0 0 0-4-39 26 26 0 0 0-50-7 22 22 0 0 0-30 46z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link id="pwa-manifest" rel="manifest" href="" />
+
+  <!-- Tailwind CSS & Google Font -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet 1.9.4 CSS & JS for Interactive Radar Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
   <style>
     * {
       box-sizing: border-box;
       font-family: 'Outfit', sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
@@ -22,30 +39,15 @@
       overflow-x: hidden;
     }
 
-    /* Dynamic Weather Backgrounds */
-    body.theme-sunny {
-      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #1e1b4b 100%);
-    }
-    body.theme-night {
-      background: linear-gradient(135deg, #090d16 0%, #172038 55%, #0f172a 100%);
-    }
-    body.theme-cloudy {
-      background: linear-gradient(135deg, #475569 0%, #334155 55%, #1e293b 100%);
-    }
-    body.theme-rainy {
-      background: linear-gradient(135deg, #1e3a5f 0%, #1e293b 60%, #0f172a 100%);
-    }
-    body.theme-storm {
-      background: linear-gradient(135deg, #1f1635 0%, #111827 60%, #090d16 100%);
-    }
-    body.theme-snow {
-      background: linear-gradient(135deg, #3b6998 0%, #4a7c9b 55%, #1e293b 100%);
-    }
-    body.theme-windy {
-      background: linear-gradient(135deg, #0d9488 0%, #1e3a8a 60%, #0f172a 100%);
-    }
+    /* Dynamic Weather Background Gradients */
+    body.theme-sunny { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #1e1b4b 100%); }
+    body.theme-night { background: linear-gradient(135deg, #090d16 0%, #172038 55%, #0f172a 100%); }
+    body.theme-cloudy { background: linear-gradient(135deg, #475569 0%, #334155 55%, #1e293b 100%); }
+    body.theme-rainy { background: linear-gradient(135deg, #1e3a5f 0%, #1e293b 60%, #0f172a 100%); }
+    body.theme-storm { background: linear-gradient(135deg, #1f1635 0%, #111827 60%, #090d16 100%); }
+    body.theme-snow { background: linear-gradient(135deg, #3b6998 0%, #4a7c9b 55%, #1e293b 100%); }
+    body.theme-windy { background: linear-gradient(135deg, #0d9488 0%, #1e3a8a 60%, #0f172a 100%); }
 
-    /* Particle Canvas */
     #weather-canvas {
       position: fixed;
       inset: 0;
@@ -55,17 +57,10 @@
       z-index: 1;
     }
 
-    /* Stacking Context Fix: Header & Search Dropdown stay strictly on top */
-    .app-header {
-      position: relative;
-      z-index: 1000;
-    }
-
-    .search-container {
-      position: relative;
-      z-index: 1001;
-    }
-
+    /* NOTE: Keep .app-header and #search-results at high z-index (1000+)
+       so the autocomplete dropdown never renders behind glassmorphic cards */
+    .app-header { position: relative; z-index: 1000; }
+    .search-container { position: relative; z-index: 1001; }
     #search-results {
       position: absolute;
       top: calc(100% + 8px);
@@ -73,14 +68,14 @@
       right: 0;
       z-index: 1002;
       background-color: #131726;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 1rem;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.75);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.8);
       max-height: 290px;
       overflow-y: auto;
     }
 
-    /* Lower z-index for blurred bars and cards so dropdown never gets clipped */
+    .saved-bar { position: relative; z-index: 30; }
     .playground-bar {
       position: relative;
       z-index: 20;
@@ -100,47 +95,25 @@
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
     }
 
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.05);
-      border-radius: 999px;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.25);
-      border-radius: 999px;
+    /* Leaflet map container height */
+    #radar-map {
+      height: 290px;
+      width: 100%;
+      border-radius: 1rem;
+      z-index: 5;
     }
 
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.25); border-radius: 999px; }
+
     /* Mascot Animations */
-    @keyframes floatSlow {
-      0%, 100% { transform: translateY(0px) rotate(0deg); }
-      50% { transform: translateY(-8px) rotate(2deg); }
-    }
-    @keyframes sweatDrop {
-      0% { transform: translateY(0px); opacity: 1; }
-      100% { transform: translateY(14px); opacity: 0; }
-    }
-    @keyframes shiver {
-      0%, 100% { transform: translateX(0px); }
-      25% { transform: translateX(-3px) rotate(-1deg); }
-      75% { transform: translateX(3px) rotate(1deg); }
-    }
-    @keyframes sneezeBolt {
-      0%, 70%, 100% { opacity: 0; transform: scale(0.7) translateY(-4px); }
-      75%, 90% { opacity: 1; transform: scale(1.1) translateY(4px); }
-    }
-    @keyframes toupeeFly {
-      0% { transform: translate(0, 0) rotate(0deg); }
-      50% { transform: translate(18px, -16px) rotate(25deg); }
-      100% { transform: translate(0, 0) rotate(0deg); }
-    }
-    @keyframes sobTear {
-      0% { transform: translateY(0); opacity: 0.95; }
-      100% { transform: translateY(22px); opacity: 0; }
-    }
+    @keyframes floatSlow { 0%, 100% { transform: translateY(0px) rotate(0deg); } 50% { transform: translateY(-8px) rotate(2deg); } }
+    @keyframes sweatDrop { 0% { transform: translateY(0px); opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+    @keyframes shiver { 0%, 100% { transform: translateX(0px); } 25% { transform: translateX(-3px) rotate(-1deg); } 75% { transform: translateX(3px) rotate(1deg); } }
+    @keyframes sneezeBolt { 0%, 70%, 100% { opacity: 0; transform: scale(0.7) translateY(-4px); } 75%, 90% { opacity: 1; transform: scale(1.1) translateY(4px); } }
+    @keyframes toupeeFly { 0% { transform: translate(0, 0) rotate(0deg); } 50% { transform: translate(18px, -16px) rotate(25deg); } 100% { transform: translate(0, 0) rotate(0deg); } }
+    @keyframes sobTear { 0% { transform: translateY(0); opacity: 0.95; } 100% { transform: translateY(22px); opacity: 0; } }
 
     .anim-float { animation: floatSlow 3.5s ease-in-out infinite; }
     .anim-sweat { animation: sweatDrop 1.4s infinite ease-in; }
@@ -153,22 +126,33 @@
 <body class="theme-sunny">
   <canvas id="weather-canvas"></canvas>
 
-  <div class="max-w-6xl mx-auto px-4 py-6 relative">
-    <!-- Top Header & Search -->
-    <header class="app-header flex flex-col md:flex-row items-center justify-between gap-4 mb-5">
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-2xl shadow-lg border border-white/20">
-          ⛅
+  <div class="max-w-6xl mx-auto px-4 py-5 relative">
+    <!-- Top Header & Controls -->
+    <header class="app-header flex flex-col lg:flex-row items-center justify-between gap-3.5 mb-4">
+      <div class="flex items-center justify-between w-full lg:w-auto gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-2xl shadow-lg border border-white/20">
+            ⛅
+          </div>
+          <div>
+            <h1 class="text-2xl font-extrabold tracking-tight leading-none">sky weather</h1>
+            <p class="text-xs text-sky-200/80 mt-0.5">Live Weather, Radar, Voice &amp; Comedy</p>
+          </div>
         </div>
-        <div>
-          <h1 class="text-2xl font-extrabold tracking-tight leading-none">Sky weather</h1>
-          <p class="text-xs text-sky-200/80 mt-0.5">Live Forecasts &amp; Context-Matched Comedy</p>
+
+        <div class="flex lg:hidden items-center gap-1.5">
+          <button id="install-pwa-mobile" class="hidden px-2.5 py-1.5 rounded-full bg-emerald-400 text-slate-950 text-xs font-bold shadow">
+            📲 Install
+          </button>
+          <button id="audio-toggle-mobile" class="px-3 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs font-bold">
+            🔇 Sound
+          </button>
         </div>
       </div>
 
-      <!-- Search Input + GPS + Unit Toggle -->
-      <div class="flex items-center gap-2.5 w-full md:w-auto">
-        <div class="search-container flex-1 md:w-80">
+      <!-- Search + GPS + Audio + Compare + Units + Install -->
+      <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+        <div class="search-container flex-1 min-w-[200px] md:w-64">
           <div class="relative flex items-center">
             <svg class="w-4 h-4 text-slate-300 absolute left-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <circle cx="11" cy="11" r="8"></circle>
@@ -178,73 +162,101 @@
               id="city-input"
               type="text"
               autocomplete="off"
-              placeholder="Search any city (e.g., Tokyo, London)..."
-              class="w-full pl-10 pr-4 py-2.5 rounded-full bg-white/15 border border-white/25 text-white placeholder-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300 focus:bg-slate-900/80 transition"
+              placeholder="Search city (press '/')..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-full bg-white/15 border border-white/25 text-white placeholder-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300 focus:bg-slate-900/90 transition"
             />
           </div>
-          <!-- Autocomplete Results Dropdown -->
           <div id="search-results" class="hidden"></div>
         </div>
 
-        <button
-          id="geo-btn"
-          title="Use My Current Location"
-          class="p-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 transition active:scale-95"
-        >
-          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <button id="geo-btn" title="Use GPS Location" class="p-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 transition active:scale-95">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
           </svg>
         </button>
 
-        <button
-          id="unit-toggle"
-          class="px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-sm font-bold transition active:scale-95"
-        >
+        <button id="audio-toggle" title="Shortcut: M" class="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold transition active:scale-95">
+          🔇 Sound Off
+        </button>
+
+        <button id="compare-toggle" class="px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold transition active:scale-95">
+          ⚖️ Compare
+        </button>
+
+        <button id="unit-toggle" title="Shortcut: U" class="px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold transition active:scale-95">
           °F / °C
+        </button>
+
+        <button id="install-pwa-btn" class="hidden lg:inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-bold shadow transition active:scale-95">
+          📲 Install App
         </button>
       </div>
     </header>
 
-    <!-- Animation Playground Bar -->
-    <div class="playground-bar rounded-2xl p-3 mb-6 flex flex-wrap items-center justify-between gap-2">
+    <!-- Severe Weather & UV Alert Banner (Auto-shown when thresholds are crossed) -->
+    <div id="alert-banner" class="hidden relative z-20 mb-4 rounded-2xl p-4 bg-rose-500/25 border border-rose-400/50 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-start sm:items-center gap-3">
+        <span class="text-2xl">⚠️</span>
+        <div>
+          <p id="alert-title" class="text-sm font-extrabold text-rose-100 uppercase tracking-wide">Weather Alert</p>
+          <p id="alert-message" class="text-xs sm:text-sm text-rose-50/95 mt-0.5"></p>
+        </div>
+      </div>
+      <span id="alert-tip" class="text-xs font-semibold bg-rose-950/60 border border-rose-300/30 text-amber-200 px-3 py-1.5 rounded-full shrink-0"></span>
+    </div>
+
+    <!-- Saved Cities Strip -->
+    <div class="saved-bar flex items-center gap-2 overflow-x-auto pb-2 mb-3">
+      <button id="save-current-btn" class="shrink-0 px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-200 text-xs font-bold transition active:scale-95">
+        ⭐ Pin Current City
+      </button>
+      <div id="saved-cities-list" class="flex items-center gap-2"></div>
+    </div>
+
+    <!-- Side-by-Side City Comparison Drawer -->
+    <section id="compare-panel" class="hidden glass-card rounded-3xl p-5 mb-5 border border-sky-300/30">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-lg font-bold">⚖️ Side-by-Side Weather Showdown</h3>
+          <p class="text-xs text-slate-300">Compare your active city against any pinned destination</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="compare-select" class="bg-slate-900/90 border border-white/25 text-white text-xs rounded-full px-3.5 py-2 focus:outline-none">
+            <option value="">Choose a city to compare...</option>
+          </select>
+          <button id="close-compare-btn" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold">✕</button>
+        </div>
+      </div>
+      <div id="compare-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- Animation & Sound Playground Bar + Shortcut Hint -->
+    <div class="playground-bar rounded-2xl p-3 mb-5 flex flex-wrap items-center justify-between gap-2">
       <span class="text-xs font-semibold uppercase tracking-wider text-sky-200 px-2">
-        🎭 Animation Playground:
+        🎭 Weather &amp; Sound Playground:
       </span>
       <div class="flex flex-wrap gap-1.5" id="mode-buttons">
-        <button data-mode="live" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-900 shadow transition">
-          Live
-        </button>
-        <button data-mode="sunny" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">
-          ☀️ Sunny
-        </button>
-        <button data-mode="rainy" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">
-          😭 Rainy
-        </button>
-        <button data-mode="storm" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">
-          🤧 Storm
-        </button>
-        <button data-mode="snow" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">
-          🥶 Snowy
-        </button>
-        <button data-mode="windy" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">
-          💨 Windy
-        </button>
-        <button data-mode="cloudy" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">
-          ☁️ Cloudy
-        </button>
+        <button data-mode="live" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-900 shadow transition">Live</button>
+        <button data-mode="sunny" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">☀️ Sunny</button>
+        <button data-mode="rainy" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">😭 Rainy</button>
+        <button data-mode="storm" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">🤧 Storm</button>
+        <button data-mode="snow" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">🥶 Snowy</button>
+        <button data-mode="windy" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">💨 Windy</button>
+        <button data-mode="cloudy" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition">☁️ Cloudy</button>
       </div>
+      <span class="hidden xl:inline text-[11px] text-slate-300 px-2">
+        Keys: <kbd class="px-1.5 py-0.5 bg-white/10 rounded">/</kbd> Search · <kbd class="px-1.5 py-0.5 bg-white/10 rounded">J</kbd> Joke · <kbd class="px-1.5 py-0.5 bg-white/10 rounded">V</kbd> Voice · <kbd class="px-1.5 py-0.5 bg-white/10 rounded">M</kbd> Mute
+      </span>
     </div>
 
     <!-- Main Dashboard Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
       <!-- Left: Current Weather & Animated Mascot -->
       <div class="glass-card rounded-3xl p-6 lg:col-span-7 flex flex-col justify-between">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div class="flex items-center gap-2">
-              <h2 id="location-name" class="text-3xl font-bold tracking-tight">Los Angeles, US</h2>
-            </div>
+            <h2 id="location-name" class="text-3xl font-bold tracking-tight">Los Angeles, United States</h2>
             <p id="local-time" class="text-sm text-slate-300 mt-1">Loading local time...</p>
             <span id="condition-badge" class="inline-block mt-3 px-3.5 py-1 rounded-full text-xs font-semibold bg-white/15 border border-white/20">
               Clear Sky
@@ -258,12 +270,12 @@
         </div>
 
         <!-- Animated Mascot Stage -->
-        <div class="my-6 flex flex-col sm:flex-row items-center justify-center gap-6 bg-slate-950/30 rounded-2xl p-5 border border-white/10">
-          <div id="mascot-container" class="w-36 h-36 flex items-center justify-center shrink-0"></div>
+        <div class="my-5 flex flex-col sm:flex-row items-center justify-center gap-5 bg-slate-950/35 rounded-2xl p-4 border border-white/10">
+          <div id="mascot-container" class="w-28 h-28 flex items-center justify-center shrink-0"></div>
           <div class="text-center sm:text-left">
-            <p id="mascot-title" class="text-lg font-bold text-amber-300">Sunscreen Enthusiast</p>
+            <p id="mascot-title" class="text-lg font-bold text-amber-300">Cool-Guy Sun</p>
             <p id="mascot-caption" class="text-sm text-slate-200/90 mt-1 leading-relaxed">
-              "I'm sweating just looking at the UV index. Hydrate or evaporate!"
+              "Sunglasses on, UV rays blazing. Don't forget SPF 50!"
             </p>
           </div>
         </div>
@@ -297,27 +309,31 @@
         </div>
       </div>
 
-      <!-- Right: Context-Correlated Joke Engine -->
+      <!-- Right: Context-Correlated Joke Engine + Voice + Favorites + Custom Studio -->
       <div class="glass-card rounded-3xl p-6 lg:col-span-5 flex flex-col justify-between">
         <div>
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-2xl shrink-0">
-              😂
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-2xl shrink-0">
+                😂
+              </div>
+              <div>
+                <h3 class="text-xl font-bold leading-tight">Meteorological Comedy</h3>
+                <p id="joke-topic" class="text-xs font-semibold text-amber-300 mt-0.5">Topic: Detecting Weather...</p>
+              </div>
             </div>
-            <div>
-              <h3 class="text-xl font-bold leading-tight">Meteorological Comedy</h3>
-              <p id="joke-topic" class="text-xs font-semibold text-amber-300 mt-0.5">Topic: Detecting Weather...</p>
-            </div>
+
+            <button id="open-studio-btn" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold transition">
+              ✍️ Joke Studio
+            </button>
           </div>
 
-          <!-- Correlation Status Badge -->
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-medium mb-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-medium mb-3">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="correlation-badge">Matched to: Live Conditions</span>
           </div>
 
-          <!-- Joke Card -->
-          <div class="bg-slate-950/40 border border-white/10 rounded-2xl p-5 min-h-[170px] flex flex-col justify-center">
+          <div class="bg-slate-950/40 border border-white/10 rounded-2xl p-5 min-h-[155px] flex flex-col justify-center">
             <p id="joke-setup" class="text-base font-semibold text-white leading-relaxed">
               Checking the barometer for punchlines...
             </p>
@@ -325,26 +341,216 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2.5 mt-5">
-          <button
-            id="next-joke-btn"
-            class="flex-1 py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm shadow-lg transition active:scale-95"
-          >
-            🎲 Tell Me Another Joke!
-          </button>
-          <button
-            id="copy-joke-btn"
-            title="Copy Joke"
-            class="py-3 px-4 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-sm font-semibold transition active:scale-95"
-          >
-            📋 Copy
-          </button>
+        <div class="space-y-2 mt-4">
+          <div class="flex items-center gap-2">
+            <button
+              id="next-joke-btn"
+              title="Shortcut: J"
+              class="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm shadow-lg transition active:scale-95"
+            >
+              🎲 Next Joke
+            </button>
+            <button
+              id="speak-btn"
+              title="Read Forecast & Joke Aloud (Shortcut: V)"
+              class="py-2.5 px-3.5 rounded-xl bg-sky-400/20 hover:bg-sky-400/30 border border-sky-300/40 text-sky-100 text-sm font-bold transition active:scale-95"
+            >
+              🎙️ Speak
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              id="fav-joke-btn"
+              class="flex-1 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold transition active:scale-95"
+            >
+              🤍 Save Favorite (<span id="fav-count">0</span>)
+            </button>
+            <button
+              id="copy-joke-btn"
+              class="py-2 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition active:scale-95"
+            >
+              📋 Copy
+            </button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- 24-Hour Forecast -->
-    <div class="glass-card rounded-3xl p-6 mb-6">
+    <!-- Custom Joke Studio & Saved Favorites Panel (Toggleable) -->
+    <section id="joke-studio-panel" class="hidden glass-card rounded-3xl p-6 mb-5 border border-amber-300/30">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-lg font-bold">✍️ Custom Joke Studio &amp; Saved Favorites</h3>
+          <p class="text-xs text-slate-300">Write your own weather jokes or replay your favorited punchlines</p>
+        </div>
+        <button id="close-studio-btn" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold">✕ Close</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Create Custom Joke Form -->
+        <form id="custom-joke-form" class="lg:col-span-6 bg-slate-950/35 rounded-2xl p-4 border border-white/10 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-amber-300">Add a Custom Weather Joke</p>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Weather Trigger</label>
+            <select id="custom-joke-category" class="w-full rounded-xl bg-slate-900 border border-white/20 px-3 py-2 text-sm text-white">
+              <option value="sunny_day">☀️ Sunny &amp; Clear Day</option>
+              <option value="scorching">🔥 Scorching Heat</option>
+              <option value="rainy">🌧️ Rainy Weather</option>
+              <option value="storm">⛈️ Thunderstorm</option>
+              <option value="snow">❄️ Freezing &amp; Snow</option>
+              <option value="windy">💨 Windy &amp; Gusty</option>
+              <option value="cloudy">☁️ Cloudy / Overcast</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Setup</label>
+            <input id="custom-joke-setup" type="text" required placeholder="e.g., Why did the raindrop get a promotion?" class="w-full rounded-xl bg-slate-900 border border-white/20 px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Punchline</label>
+            <input id="custom-joke-punchline" type="text" required placeholder="e.g., Because it had great flow!" class="w-full rounded-xl bg-slate-900 border border-white/20 px-3 py-2 text-sm text-white" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
+            ➕ Add Joke to Weather Bank
+          </button>
+        </form>
+
+        <!-- Saved Favorites List -->
+        <div class="lg:col-span-6 bg-slate-950/35 rounded-2xl p-4 border border-white/10">
+          <p class="text-xs font-bold uppercase tracking-wider text-rose-300 mb-3">❤️ Saved Favorite Jokes</p>
+          <div id="favorites-list" class="space-y-2.5 max-h-60 overflow-y-auto pr-1 text-xs">
+            <p class="text-slate-400">No favorites saved yet. Click "Save Favorite" on any joke!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 24-Hour Temperature & Rain Trend Chart -->
+    <div class="glass-card rounded-3xl p-6 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-lg font-bold">📈 24-Hour Temperature &amp; Rain Trend</h3>
+          <p class="text-xs text-slate-300">Gold curve = temperature trend · Blue bars = hourly rain chance (%)</p>
+        </div>
+        <span id="chart-range-label" class="text-xs font-semibold text-amber-300">Next 24 Hours</span>
+      </div>
+      <div id="trend-chart-container" class="w-full overflow-x-auto"></div>
+    </div>
+
+    <!-- Solar Arc + Air Quality & Pollen + Live Radar Map -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
+      <!-- Solar Arc & Golden Hour -->
+      <div class="glass-card rounded-3xl p-6 lg:col-span-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-lg font-bold">🌅 Solar Arc &amp; Golden Hour</h3>
+          <span id="golden-hour-badge" class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 text-xs font-semibold">
+            Calculating...
+          </span>
+        </div>
+
+        <div class="my-2 flex flex-col items-center">
+          <svg viewBox="0 0 300 135" class="w-full max-w-[300px] overflow-visible">
+            <defs>
+              <linearGradient id="sunArcGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#f97316" />
+                <stop offset="50%" stop-color="#facc15" />
+                <stop offset="100%" stop-color="#ec4899" />
+              </linearGradient>
+            </defs>
+            <line x1="15" y1="115" x2="285" y2="115" stroke="rgba(255,255,255,0.2)" stroke-width="2" stroke-dasharray="4 4" />
+            <path d="M 30 115 A 120 100 0 0 1 270 115" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="5" stroke-linecap="round" />
+            <path id="solar-progress-arc" d="M 30 115 A 120 100 0 0 1 270 115" fill="none" stroke="url(#sunArcGrad)" stroke-width="5" stroke-linecap="round" stroke-dasharray="350" stroke-dashoffset="175" />
+            <g id="solar-orb" transform="translate(150, 15)">
+              <circle r="11" fill="rgba(250, 204, 21, 0.3)" />
+              <circle r="6.5" fill="#facc15" stroke="#ffffff" stroke-width="2" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="flex items-center justify-between text-xs bg-white/10 rounded-2xl px-4 py-3 border border-white/10">
+          <div>
+            <p class="text-slate-300">🌄 Sunrise</p>
+            <p id="sunrise-time" class="font-bold text-sm mt-0.5">--:-- AM</p>
+          </div>
+          <div class="text-center">
+            <p class="text-slate-300">⏳ Daylight</p>
+            <p id="daylight-duration" class="font-bold text-sm text-amber-300 mt-0.5">--h --m</p>
+          </div>
+          <div class="text-right">
+            <p class="text-slate-300">🌇 Sunset</p>
+            <p id="sunset-time" class="font-bold text-sm mt-0.5">--:-- PM</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Air Quality & Pollen Tracker -->
+      <div class="glass-card rounded-3xl p-6 lg:col-span-7 flex flex-col justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-lg font-bold">🌿 Air Quality &amp; Pollen Radar</h3>
+            <p class="text-xs text-slate-300">Live atmospheric particulates &amp; allergen grain counts</p>
+          </div>
+          <span id="aqi-status-pill" class="px-3.5 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold">
+            US AQI: --
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
+            <p class="text-xs text-slate-300">🫁 US AQI</p>
+            <p id="aq-us-aqi" class="text-xl font-extrabold mt-0.5">--</p>
+          </div>
+          <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
+            <p class="text-xs text-slate-300">🌫️ PM2.5</p>
+            <p id="aq-pm25" class="text-xl font-extrabold mt-0.5">-- <span class="text-xs font-normal text-slate-300">µg/m³</span></p>
+          </div>
+          <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
+            <p class="text-xs text-slate-300">🧪 Ozone (O₃)</p>
+            <p id="aq-ozone" class="text-xl font-extrabold mt-0.5">-- <span class="text-xs font-normal text-slate-300">µg/m³</span></p>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/35 rounded-2xl p-3.5 border border-white/10">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-200">🌼 Pollen Grains / m³</span>
+            <span class="text-[11px] text-slate-400">Open-Meteo Air Quality</span>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+            <div class="bg-white/5 rounded-xl p-2"><p class="text-[11px] text-slate-300">Grass</p><p id="pollen-grass" class="font-bold text-sm mt-0.5">--</p></div>
+            <div class="bg-white/5 rounded-xl p-2"><p class="text-[11px] text-slate-300">Birch</p><p id="pollen-birch" class="font-bold text-sm mt-0.5">--</p></div>
+            <div class="bg-white/5 rounded-xl p-2"><p class="text-[11px] text-slate-300">Ragweed</p><p id="pollen-ragweed" class="font-bold text-sm mt-0.5">--</p></div>
+            <div class="bg-white/5 rounded-xl p-2"><p class="text-[11px] text-slate-300">Alder</p><p id="pollen-alder" class="font-bold text-sm mt-0.5">--</p></div>
+            <div class="bg-white/5 rounded-xl p-2"><p class="text-[11px] text-slate-300">Olive</p><p id="pollen-olive" class="font-bold text-sm mt-0.5">--</p></div>
+            <div class="bg-white/5 rounded-xl p-2"><p class="text-[11px] text-slate-300">Mugwort</p><p id="pollen-mugwort" class="font-bold text-sm mt-0.5">--</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Precipitation Radar Map -->
+    <div class="glass-card rounded-3xl p-6 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-lg font-bold">🗺️ Interactive Live Precipitation Radar</h3>
+          <p class="text-xs text-slate-300">
+            Animated radar frames via <a href="https://www.rainviewer.com/" target="_blank" rel="noopener" class="underline text-sky-300">RainViewer</a> &amp; OpenStreetMap
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="radar-play-btn" class="px-3.5 py-1.5 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-bold transition">
+            ⏸️ Pause Loop
+          </button>
+          <span id="radar-frame-label" class="text-xs font-mono bg-white/10 px-3 py-1.5 rounded-full border border-white/15">
+            Loading frames...
+          </span>
+        </div>
+      </div>
+      <div id="radar-map"></div>
+    </div>
+
+    <!-- 24-Hour Strip -->
+    <div class="glass-card rounded-3xl p-6 mb-5">
       <h3 class="text-lg font-bold mb-4">⏱️ Next 24 Hours</h3>
       <div id="hourly-list" class="flex gap-3 overflow-x-auto pb-2"></div>
     </div>
@@ -357,233 +563,650 @@
   </div>
 
   <script>
-    // --- State ---
+    // =========================================================================
+    // NOTE 1: PWA MANIFEST + BLOB SERVICE WORKER FOR OFFLINE FALLBACK
+    // =========================================================================
+    (function setupPWAAndOfflineWorker() {
+      const manifest = {
+        name: "sky weather Weather & Comedy",
+        short_name: "sky weather",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0ea5e9",
+        icons: [{ src: document.getElementById("pwa-icon").href, sizes: "180x180", type: "image/svg+xml" }]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+      document.getElementById("pwa-manifest").href = URL.createObjectURL(manifestBlob);
+
+      let deferredPrompt = null;
+      const installDesktop = document.getElementById("install-pwa-btn");
+      const installMobile = document.getElementById("install-pwa-mobile");
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installDesktop.classList.remove("hidden");
+        installMobile.classList.remove("hidden");
+      });
+      const handleInstall = async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        installDesktop.classList.add("hidden");
+        installMobile.classList.add("hidden");
+      };
+      installDesktop.addEventListener("click", handleInstall);
+      installMobile.addEventListener("click", handleInstall);
+
+      // Register a lightweight Service Worker so static assets are cached offline
+      if ("serviceWorker" in navigator) {
+        const swCode = `
+          const CACHE = "sky weather-v1";
+          self.addEventListener("install", (e) => {
+            e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"]).catch(() => {})));
+          });
+          self.addEventListener("fetch", (e) => {
+            if (e.request.method !== "GET") return;
+            e.respondWith(
+              fetch(e.request).then((res) => {
+                if (res.ok && e.request.url.startsWith(self.location.origin)) {
+                  const copy = res.clone();
+                  caches.open(CACHE).then((c) => c.put(e.request, copy));
+                }
+                return res;
+              }).catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: "application/javascript" });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+    })();
+
+    // =========================================================================
+    // NOTE 2: WEB AUDIO SYNTHESIZER (RAINFALL, THUNDER, WIND, CHIMES & RIMSHOT)
+    // =========================================================================
+    class WeatherSoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = false;
+        this.activeNodes = [];
+        this.thunderTimer = null;
+        this.currentMode = "sunny";
+      }
+      initContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === "suspended") this.ctx.resume();
+      }
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) {
+          this.initContext();
+          this.playSoundscape(this.currentMode);
+        } else {
+          this.stopAll();
+        }
+        return this.enabled;
+      }
+      stopAll() {
+        clearInterval(this.thunderTimer);
+        this.activeNodes.forEach((n) => {
+          try { n.stop && n.stop(); } catch (e) {}
+          try { n.disconnect && n.disconnect(); } catch (e) {}
+        });
+        this.activeNodes = [];
+      }
+      createNoiseBuffer(seconds = 3) {
+        const len = this.ctx.sampleRate * seconds;
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const out = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + w * 0.0555179;
+          b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.96900 * b2 + w * 0.1538520;
+          b3 = 0.86650 * b3 + w * 0.3104856;
+          b4 = 0.55000 * b4 + w * 0.5329522;
+          b5 = -0.7616 * b5 - w * 0.0168980;
+          out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.04;
+          b6 = w * 0.115926;
+        }
+        return buf;
+      }
+      playSoundscape(mode) {
+        this.currentMode = mode;
+        this.stopAll();
+        if (!this.enabled) return;
+        this.initContext();
+        const now = this.ctx.currentTime;
+
+        if (mode === "rainy" || mode === "storm") {
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(4);
+          noise.loop = true;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.value = mode === "storm" ? 950 : 1200;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(mode === "storm" ? 0.32 : 0.22, now + 0.8);
+          noise.connect(filter).connect(gain).connect(this.ctx.destination);
+          noise.start();
+          this.activeNodes.push(noise, filter, gain);
+
+          if (mode === "storm") {
+            const rumbleNow = () => {
+              if (!this.enabled || this.currentMode !== "storm") return;
+              const t = this.ctx.currentTime;
+              const src = this.ctx.createBufferSource();
+              src.buffer = this.createNoiseBuffer(3);
+              const lp = this.ctx.createBiquadFilter();
+              lp.type = "lowpass";
+              lp.frequency.setValueAtTime(140, t);
+              lp.frequency.exponentialRampToValueAtTime(45, t + 2.4);
+              const g = this.ctx.createGain();
+              g.gain.setValueAtTime(0.001, t);
+              g.gain.linearRampToValueAtTime(0.65, t + 0.18);
+              g.gain.exponentialRampToValueAtTime(0.001, t + 2.6);
+              src.connect(lp).connect(g).connect(this.ctx.destination);
+              src.start(t);
+              src.stop(t + 2.7);
+            };
+            rumbleNow();
+            this.thunderTimer = setInterval(rumbleNow, 7500);
+          }
+        } else if (mode === "windy") {
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(4);
+          noise.loop = true;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.value = 420;
+          bp.Q.value = 5;
+          const lfo = this.ctx.createOscillator();
+          lfo.frequency.value = 0.22;
+          const lfoGain = this.ctx.createGain();
+          lfoGain.gain.value = 220;
+          lfo.connect(lfoGain).connect(bp.frequency);
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0.28;
+          noise.connect(bp).connect(gain).connect(this.ctx.destination);
+          noise.start();
+          lfo.start();
+          this.activeNodes.push(noise, bp, lfo, lfoGain, gain);
+        } else {
+          [261.63, 329.63, 392.0].forEach((freq) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = "sine";
+            osc.frequency.value = freq;
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.02, now + 1);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start();
+            this.activeNodes.push(osc, gain);
+          });
+        }
+      }
+      playRimshot() {
+        if (!this.enabled) return;
+        this.initContext();
+        const now = this.ctx.currentTime;
+        [150, 120].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const t = now + i * 0.14;
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(55, t + 0.11);
+          gain.gain.setValueAtTime(0.25, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.13);
+        });
+        const crash = this.ctx.createBufferSource();
+        crash.buffer = this.createNoiseBuffer(1);
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = 5000;
+        const cGain = this.ctx.createGain();
+        const tC = now + 0.3;
+        cGain.gain.setValueAtTime(0.3, tC);
+        cGain.gain.exponentialRampToValueAtTime(0.001, tC + 0.55);
+        crash.connect(hp).connect(cGain).connect(this.ctx.destination);
+        crash.start(tC);
+        crash.stop(tC + 0.6);
+      }
+    }
+
+    const soundEngine = new WeatherSoundEngine();
+    function syncAudioButtons() {
+      const on = soundEngine.enabled;
+      document.getElementById("audio-toggle").textContent = on ? "🔊 Sound On" : "🔇 Sound Off";
+      document.getElementById("audio-toggle-mobile").textContent = on ? "🔊 On" : "🔇 Sound";
+    }
+    document.getElementById("audio-toggle").addEventListener("click", () => { soundEngine.toggle(); syncAudioButtons(); });
+    document.getElementById("audio-toggle-mobile").addEventListener("click", () => { soundEngine.toggle(); syncAudioButtons(); });
+
+    // =========================================================================
+    // NOTE 3: VOICE ANNOUNCER (WEB SPEECH API)
+    // =========================================================================
+    function speakForecastAndJoke() {
+      if (!("speechSynthesis" in window)) {
+        return alert("Voice synthesis is not supported in this browser.");
+      }
+      window.speechSynthesis.cancel();
+      const loc = document.getElementById("location-name").textContent;
+      const temp = document.getElementById("current-temp").textContent;
+      const cond = document.getElementById("condition-badge").textContent;
+      const setup = document.getElementById("joke-setup").textContent;
+      const punchline = document.getElementById("joke-punchline").textContent;
+
+      const u1 = new SpeechSynthesisUtterance(`In ${loc}, it is currently ${temp} with ${cond}. Here is your weather joke: ${setup}`);
+      const u2 = new SpeechSynthesisUtterance(punchline);
+      u1.rate = 1.02;
+      u2.rate = 1.02;
+      window.speechSynthesis.speak(u1);
+      window.speechSynthesis.speak(u2);
+    }
+    document.getElementById("speak-btn").addEventListener("click", speakForecastAndJoke);
+
+    // =========================================================================
+    // NOTE 4: APP STATE, SAVED CITIES, COMPARISON, FAVORITES & CUSTOM JOKES
+    // =========================================================================
     let useFahrenheit = true;
     let currentWeatherData = null;
+    let currentAirData = null;
     let currentLocation = { name: "Los Angeles", country: "United States", lat: 34.0522, lon: -118.2437 };
     let activeOverrideMode = "live";
     let jokeIndex = 0;
     let currentJokePool = [];
 
-    // --- Context-Correlated Joke Banks ---
+    const DEFAULT_SAVED = [
+      { name: "Los Angeles", country: "United States", lat: 34.0522, lon: -118.2437 },
+      { name: "Tokyo", country: "Japan", lat: 35.6762, lon: 139.6503 },
+      { name: "London", country: "United Kingdom", lat: 51.5072, lon: -0.1276 },
+      { name: "New York", country: "United States", lat: 40.7128, lon: -74.0060 }
+    ];
+    let savedCities = JSON.parse(localStorage.getItem("sky weather_saved_cities") || "null") || DEFAULT_SAVED;
+    let favoriteJokes = JSON.parse(localStorage.getItem("sky weather_fav_jokes") || "[]");
+    let customJokesByCat = JSON.parse(localStorage.getItem("sky weather_custom_jokes") || "{}");
+    let compareTargetCity = null;
+    let compareWeatherData = null;
+    let compareAirData = null;
+
     const JOKE_BANKS = {
-      scorching: {
-        label: "Scorching Heat",
-        jokes: [
-          { setup: "How hot is it outside right now?", punchline: "I just saw two trees fighting over a dog!" },
-          { setup: "What did the thermometer say to the sun today?", punchline: "You make my temperature rise—seriously, please stop." },
-          { setup: "Why did the ice cube apply for a job in this heat?", punchline: "Because it was desperate to get into a cooler!" },
-          { setup: "What do you call a snowman in this temperature?", punchline: "A puddle with a carrot." }
-        ]
-      },
-      sunny_day: {
-        label: "Sunny & Clear Day",
-        jokes: [
-          { setup: "What did the sun say to the cloud on a clear day like today?", punchline: "Nothing—it finally got some space to shine!" },
-          { setup: "Why doesn't the sun ever need to go to college?", punchline: "Because it already has 28 million degrees!" },
-          { setup: "What does a cloud wear under its raincoat when the sun comes out?", punchline: "Thunderwear!" },
-          { setup: "Why are sunny days so great for gossip?", punchline: "Because everyone is throwing shade!" }
-        ]
-      },
-      clear_night: {
-        label: "Clear Night Sky",
-        jokes: [
-          { setup: "Why did the moon skip dinner tonight?", punchline: "Because it was already full!" },
-          { setup: "How do you organize a space party under a clear sky like tonight?", punchline: "You planet!" },
-          { setup: "What kind of songs do the planets sing on a clear night?", punchline: "Nep-tunes!" },
-          { setup: "Why did the star get arrested after dark?", punchline: "For shooting!" }
-        ]
-      },
-      partly_cloudy: {
-        label: "Partly Cloudy",
-        jokes: [
-          { setup: "What do you call a lazy cloud hanging around today?", punchline: "A cumulus nim-bus-y doing nothing!" },
-          { setup: "How do clouds stay in shape?", punchline: "They do cirrus workouts!" },
-          { setup: "Why did the cloud stay home from work today?", punchline: "It was feeling a little under the weather." },
-          { setup: "What’s a cloud’s favorite type of music?", punchline: "Heavy mist-al!" }
-        ]
-      },
-      overcast: {
-        label: "Overcast & Gloomy",
-        jokes: [
-          { setup: "Why is the sky so gray and overcast today?", punchline: "The clouds are having a moody teenager phase." },
-          { setup: "What did one overcast cloud say to the other?", punchline: "Stop blocking the sun, you're being shady!" },
-          { setup: "Why did the photographer love today's overcast sky?", punchline: "Nature basically installed a giant softbox!" },
-          { setup: "How do you cheer up an overcast sky?", punchline: "Tell it every cloud has a silver lining!" }
-        ]
-      },
-      foggy: {
-        label: "Fog & Mist",
-        jokes: [
-          { setup: "I tried to catch some of this fog earlier...", punchline: "I mist!" },
-          { setup: "Why is fog so bad at keeping secrets?", punchline: "Because it always hovers around in thick groups!" },
-          { setup: "What did the lighthouse say to the fog?", punchline: "Nice try, you still can't dim my shine!" },
-          { setup: "Why did the ghost love today's weather?", punchline: "Because the visibility matches his transparency!" }
-        ]
-      },
-      drizzle: {
-        label: "Light Drizzle",
-        jokes: [
-          { setup: "What did the drizzle say to the downpour?", punchline: "Stop showing off, we're all getting people damp!" },
-          { setup: "Why did Snoop Dogg carry an umbrella in this drizzle?", punchline: "Fo' drizzle!" },
-          { setup: "What’s the difference between a horse and today's weather?", punchline: "One is reined in, the other is just spitting!" },
-          { setup: "Why is light drizzle the most indecisive weather?", punchline: "It can't commit to raining, it just mists the point." }
-        ]
-      },
-      rainy: {
-        label: "Rainy Weather",
-        jokes: [
-          { setup: "What happens when it rains cats and dogs?", punchline: "You have to be careful not to step in a poodle!" },
-          { setup: "Why did the umbrella break up with the raincloud?", punchline: "It felt like it was always being poured on!" },
-          { setup: "What goes up when the rain comes down?", punchline: "An umbrella!" },
-          { setup: "How does rain tie its shoes?", punchline: "With a rainbow!" }
-        ]
-      },
-      storm: {
-        label: "Thunderstorm",
-        jokes: [
-          { setup: "Why did the lightning bolt get kicked out of school?", punchline: "Because it kept shocking the teacher!" },
-          { setup: "What do you call a bear caught in a thunderstorm?", punchline: "A drizzly bear!" },
-          { setup: "What does a thunderstorm wear to a formal party?", punchline: "A thunder-tux and flash cuffs!" },
-          { setup: "Why is thunder always late to the party?", punchline: "Because light travels faster than sound!" }
-        ]
-      },
-      snow: {
-        label: "Freezing & Snow",
-        jokes: [
-          { setup: "What do snowmen eat for breakfast on days like this?", punchline: "Frosted Flakes!" },
-          { setup: "How do you know it’s freezing outside?", punchline: "When the politicians have their hands in their own pockets!" },
-          { setup: "What falls in winter but never gets hurt?", punchline: "Snow!" },
-          { setup: "What do you call an old snowman?", punchline: "Water!" }
-        ]
-      },
-      windy: {
-        label: "Windy & Gusty",
-        jokes: [
-          { setup: "What did the wind say to the palm tree?", punchline: "Hold onto your nuts, this is going to be a blow!" },
-          { setup: "Why are wind turbines huge fans of today's weather?", punchline: "Because it really blows them away!" },
-          { setup: "How do you greet a hurricane?", punchline: "You wave!" },
-          { setup: "Why did the hat file a restraining order today?", punchline: "Because the wind wouldn't stop stalking it!" }
-        ]
-      },
-      humid: {
-        label: "Humid & Muggy",
-        jokes: [
-          { setup: "How humid is it right now?", punchline: "I don't know whether to drink the air or chew it!" },
-          { setup: "Why did my hair triple in size today?", punchline: "Because the humidity has no personal boundaries!" },
-          { setup: "What’s the official sport of a humid day like this?", punchline: "Swimming through your own front yard!" },
-          { setup: "Why did the dehumidifier ask for overtime pay?", punchline: "It's working harder than a lifeguard in July!" }
-        ]
-      }
+      scorching: { label: "Scorching Heat", jokes: [
+        { setup: "How hot is it outside right now?", punchline: "I just saw two trees fighting over a dog!" },
+        { setup: "What did the thermometer say to the sun today?", punchline: "You make my temperature rise—seriously, please stop." },
+        { setup: "Why did the ice cube apply for a job in this heat?", punchline: "Because it was desperate to get into a cooler!" }
+      ]},
+      sunny_day: { label: "Sunny & Clear Day", jokes: [
+        { setup: "What did the sun say to the cloud on a clear day like today?", punchline: "Nothing—it finally got some space to shine!" },
+        { setup: "Why doesn't the sun ever need to go to college?", punchline: "Because it already has 28 million degrees!" },
+        { setup: "Why are sunny days so great for gossip?", punchline: "Because everyone is throwing shade!" }
+      ]},
+      clear_night: { label: "Clear Night Sky", jokes: [
+        { setup: "Why did the moon skip dinner tonight?", punchline: "Because it was already full!" },
+        { setup: "How do you organize a space party under a clear sky like tonight?", punchline: "You planet!" },
+        { setup: "Why did the star get arrested after dark?", punchline: "For shooting!" }
+      ]},
+      partly_cloudy: { label: "Partly Cloudy", jokes: [
+        { setup: "What do you call a lazy cloud hanging around today?", punchline: "A cumulus nim-bus-y doing nothing!" },
+        { setup: "How do clouds stay in shape?", punchline: "They do cirrus workouts!" }
+      ]},
+      cloudy: { label: "Cloudy & Overcast", jokes: [
+        { setup: "Why is the sky so gray today?", punchline: "The clouds are having a moody teenager phase." },
+        { setup: "What did one overcast cloud say to the other?", punchline: "Stop blocking the sun, you're being shady!" }
+      ]},
+      rainy: { label: "Rainy Weather", jokes: [
+        { setup: "What happens when it rains cats and dogs?", punchline: "You have to be careful not to step in a poodle!" },
+        { setup: "Why did the umbrella break up with the raincloud?", punchline: "It felt like it was always being poured on!" }
+      ]},
+      storm: { label: "Thunderstorm", jokes: [
+        { setup: "Why did the lightning bolt get kicked out of school?", punchline: "Because it kept shocking the teacher!" },
+        { setup: "Why is thunder always late to the party?", punchline: "Because light travels faster than sound!" }
+      ]},
+      snow: { label: "Freezing & Snow", jokes: [
+        { setup: "What do snowmen eat for breakfast on days like this?", punchline: "Frosted Flakes!" },
+        { setup: "What do you call an old snowman?", punchline: "Water!" }
+      ]},
+      windy: { label: "Windy & Gusty", jokes: [
+        { setup: "What did the wind say to the palm tree?", punchline: "Hold onto your nuts, this is going to be a blow!" },
+        { setup: "Why are wind turbines huge fans of today's weather?", punchline: "Because it really blows them away!" }
+      ]}
     };
 
-    // --- SVG Mascots ---
+    function getJokesForCategory(catKey) {
+      const base = JOKE_BANKS[catKey]?.jokes || JOKE_BANKS.sunny_day.jokes;
+      const custom = customJokesByCat[catKey] || [];
+      return [...custom, ...base];
+    }
+
+    function selectCorrelatedJokes(code, tempF, humidity, windMph, isDay, timeOfDay) {
+      let key = "sunny_day";
+      if ([95, 96, 99].includes(code)) key = "storm";
+      else if ([71, 73, 75, 77, 85, 86].includes(code) || tempF <= 34) key = "snow";
+      else if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) key = "rainy";
+      else if (windMph >= 20) key = "windy";
+      else if (tempF >= 88) key = "scorching";
+      else if ([3, 45, 48].includes(code)) key = "cloudy";
+      else if ([1, 2].includes(code)) key = "partly_cloudy";
+      else if (!isDay) key = "clear_night";
+
+      currentJokePool = getJokesForCategory(key);
+      jokeIndex = 0;
+      const label = JOKE_BANKS[key]?.label || "Weather Humor";
+      document.getElementById("joke-topic").textContent = `Topic: ${label}`;
+      document.getElementById("correlation-badge").textContent =
+        `Matched to: ${describeWMO(code)} (${formatTemp(tempF)}) • ${timeOfDay}`;
+      renderCurrentJoke();
+    }
+
+    function renderCurrentJoke() {
+      if (!currentJokePool.length) return;
+      const joke = currentJokePool[jokeIndex % currentJokePool.length];
+      document.getElementById("joke-setup").textContent = joke.setup;
+      document.getElementById("joke-punchline").textContent = joke.punchline;
+      updateFavoriteButtonState(joke);
+    }
+
+    function updateFavoriteButtonState(joke) {
+      const exists = favoriteJokes.some((f) => f.setup === joke.setup && f.punchline === joke.punchline);
+      document.getElementById("fav-count").textContent = favoriteJokes.length;
+      document.getElementById("fav-joke-btn").innerHTML =
+        `${exists ? "❤️ Favorited" : "🤍 Save Favorite"} (<span id="fav-count">${favoriteJokes.length}</span>)`;
+    }
+
+    function renderFavoritesList() {
+      const el = document.getElementById("favorites-list");
+      if (!favoriteJokes.length) {
+        el.innerHTML = `<p class="text-slate-400">No favorites saved yet. Click "Save Favorite" on any joke!</p>`;
+        return;
+      }
+      el.innerHTML = favoriteJokes
+        .map(
+          (j, idx) => `
+          <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-start justify-between gap-2">
+            <div>
+              <p class="font-semibold text-white">${j.setup}</p>
+              <p class="text-amber-300 font-bold mt-1">${j.punchline}</p>
+            </div>
+            <button onclick="removeFavorite(${idx})" class="text-rose-300 hover:text-rose-200 font-bold px-1.5">✕</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    window.removeFavorite = function (idx) {
+      favoriteJokes.splice(idx, 1);
+      localStorage.setItem("sky weather_fav_jokes", JSON.stringify(favoriteJokes));
+      renderFavoritesList();
+      if (currentJokePool.length) updateFavoriteButtonState(currentJokePool[jokeIndex % currentJokePool.length]);
+    };
+
+    document.getElementById("fav-joke-btn").addEventListener("click", () => {
+      if (!currentJokePool.length) return;
+      const joke = currentJokePool[jokeIndex % currentJokePool.length];
+      const idx = favoriteJokes.findIndex((f) => f.setup === joke.setup && f.punchline === joke.punchline);
+      if (idx >= 0) favoriteJokes.splice(idx, 1);
+      else favoriteJokes.unshift(joke);
+      localStorage.setItem("sky weather_fav_jokes", JSON.stringify(favoriteJokes));
+      updateFavoriteButtonState(joke);
+      renderFavoritesList();
+    });
+
+    document.getElementById("next-joke-btn").addEventListener("click", () => {
+      jokeIndex++;
+      renderCurrentJoke();
+      soundEngine.playRimshot();
+    });
+
+    document.getElementById("copy-joke-btn").addEventListener("click", () => {
+      const text = `${document.getElementById("joke-setup").textContent} ${document.getElementById("joke-punchline").textContent}`;
+      navigator.clipboard.writeText(text);
+      const btn = document.getElementById("copy-joke-btn");
+      btn.textContent = "✅ Copied!";
+      setTimeout(() => (btn.textContent = "📋 Copy"), 1500);
+    });
+
+    // Joke Studio Modal Toggle & Custom Joke Submission
+    const studioPanel = document.getElementById("joke-studio-panel");
+    document.getElementById("open-studio-btn").addEventListener("click", () => {
+      studioPanel.classList.toggle("hidden");
+      renderFavoritesList();
+    });
+    document.getElementById("close-studio-btn").addEventListener("click", () => studioPanel.classList.add("hidden"));
+
+    document.getElementById("custom-joke-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cat = document.getElementById("custom-joke-category").value;
+      const setup = document.getElementById("custom-joke-setup").value.trim();
+      const punchline = document.getElementById("custom-joke-punchline").value.trim();
+      if (!setup || !punchline) return;
+
+      if (!customJokesByCat[cat]) customJokesByCat[cat] = [];
+      customJokesByCat[cat].unshift({ setup, punchline });
+      localStorage.setItem("sky weather_custom_jokes", JSON.stringify(customJokesByCat));
+
+      currentJokePool = getJokesForCategory(cat);
+      jokeIndex = 0;
+      renderCurrentJoke();
+      e.target.reset();
+      alert("Custom joke added! It's now live in your joke rotation.");
+    });
+
+    // =========================================================================
+    // NOTE 5: 24-HOUR SVG TEMPERATURE & RAIN TREND CHART
+    // =========================================================================
+    function renderTrendChart(hourly, startIdx) {
+      const container = document.getElementById("trend-chart-container");
+      const sliceLen = Math.min(24, hourly.time.length - startIdx);
+      if (sliceLen <= 1) return;
+
+      const tempsF = hourly.temperature_2m.slice(startIdx, startIdx + sliceLen);
+      const rains = hourly.precipitation_probability.slice(startIdx, startIdx + sliceLen);
+      const labels = hourly.time.slice(startIdx, startIdx + sliceLen).map((t) => t.slice(11, 16));
+
+      const displayTemps = tempsF.map((t) => (useFahrenheit ? t : ((t - 32) * 5) / 9));
+      const minT = Math.min(...displayTemps) - 2;
+      const maxT = Math.max(...displayTemps) + 2;
+      const spanT = Math.max(1, maxT - minT);
+
+      const width = 760;
+      const height = 175;
+      const padLeft = 36;
+      const padRight = 24;
+      const padTop = 20;
+      const padBottom = 28;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      const pts = displayTemps.map((val, i) => {
+        const x = padLeft + (i / (sliceLen - 1)) * plotW;
+        const y = padTop + plotH - ((val - minT) / spanT) * plotH;
+        return { x, y, val, label: labels[i], rain: rains[i] ?? 0 };
+      });
+
+      const barsSvg = pts
+        .map((p) => {
+          const barH = ((p.rain ?? 0) / 100) * plotH * 0.65;
+          const barY = padTop + plotH - barH;
+          return `<rect x="${(p.x - 6).toFixed(1)}" y="${barY.toFixed(1)}" width="12" height="${barH.toFixed(1)}" rx="3" fill="rgba(56, 189, 248, 0.28)" />`;
+        })
+        .join("");
+
+      const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+      const dotsSvg = pts
+        .filter((_, i) => i % 3 === 0 || i === pts.length - 1)
+        .map(
+          (p) => `
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#fbbf24" stroke="#0f172a" stroke-width="1.5" />
+          <text x="${p.x.toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="10" font-weight="700">${Math.round(p.val)}°</text>
+          <text x="${p.x.toFixed(1)}" y="${height - 8}" text-anchor="middle" fill="#cbd5e1" font-size="10">${p.label}</text>
+        `
+        )
+        .join("");
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full min-w-[540px] h-auto">
+          <line x1="${padLeft}" y1="${padTop + plotH}" x2="${width - padRight}" y2="${padTop + plotH}" stroke="rgba(255,255,255,0.18)" stroke-width="1.5" />
+          ${barsSvg}
+          <path d="${linePath}" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          ${dotsSvg}
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // NOTE 6: SEVERE WEATHER & UV ALERT BANNER
+    // =========================================================================
+    function renderWeatherAlert(code, tempF, windMph, uv) {
+      const banner = document.getElementById("alert-banner");
+      let alert = null;
+
+      if ([95, 96, 99].includes(code)) {
+        alert = {
+          title: "Thunderstorm Warning",
+          msg: "Lightning and heavy gusts detected in the area.",
+          tip: "Tip: Put down the golf club and unplug your toaster."
+        };
+      } else if (tempF <= 32) {
+        alert = {
+          title: "Freezing Temperature Advisory",
+          msg: `Current temperature (${formatTemp(tempF)}) is at or below freezing.`,
+          tip: "Tip: Layers on—don't become a popsicle."
+        };
+      } else if (windMph >= 25) {
+        alert = {
+          title: "Strong Wind Gust Alert",
+          msg: `Winds are blowing at ${formatSpeed(windMph)}.`,
+          tip: "Tip: Hold onto hats, trash cans, and loose toupees."
+        };
+      } else if (uv >= 8) {
+        alert = {
+          title: "High UV Radiation Alert",
+          msg: `UV index is ${uv.toFixed(1)}—sunburn can happen quickly.`,
+          tip: "Tip: Apply sunscreen or accept your lobster destiny."
+        };
+      }
+
+      if (!alert) {
+        banner.classList.add("hidden");
+        return;
+      }
+      banner.classList.remove("hidden");
+      document.getElementById("alert-title").textContent = alert.title;
+      document.getElementById("alert-message").textContent = alert.msg;
+      document.getElementById("alert-tip").textContent = alert.tip;
+    }
+
+    // =========================================================================
+    // NOTE 7: LEAFLET + RAINVIEWER RADAR MAP (HASH-BASED PATHS, ZOOM <= 7)
+    // =========================================================================
+    let radarMap = null;
+    let radarMarker = null;
+    let radarLayer = null;
+    let radarFrames = [];
+    let radarFrameIdx = 0;
+    let radarTimer = null;
+    let radarPlaying = true;
+
+    function initRadarMap(lat, lon) {
+      if (!radarMap) {
+        radarMap = L.map("radar-map", { zoomControl: true }).setView([lat, lon], 6);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          maxZoom: 18
+        }).addTo(radarMap);
+        radarMarker = L.circleMarker([lat, lon], {
+          radius: 7,
+          color: "#fbbf24",
+          fillColor: "#f59e0b",
+          fillOpacity: 0.9
+        }).addTo(radarMap);
+        fetchRainViewerFrames();
+      } else {
+        radarMap.setView([lat, lon], 6);
+        radarMarker.setLatLng([lat, lon]);
+      }
+    }
+
+    // RainViewer v2 weather-maps.json provides `host` and hash-based `path` values;
+    // maxNativeZoom: 7 avoids missing high-zoom radar tiles.
+    async function fetchRainViewerFrames() {
+      try {
+        const res = await fetch("https://api.rainviewer.com/public/weather-maps.json");
+        const data = await res.json();
+        const past = data?.radar?.past || [];
+        const host = data?.host || "https://tilecache.rainviewer.com";
+        if (!past.length) {
+          document.getElementById("radar-frame-label").textContent = "Radar unavailable";
+          return;
+        }
+        radarFrames = past.map((f) => ({
+          url: `${host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`,
+          timeStr: new Date(f.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        }));
+        radarFrameIdx = radarFrames.length - 1;
+        showRadarFrame(radarFrameIdx);
+        startRadarLoop();
+      } catch (e) {
+        document.getElementById("radar-frame-label").textContent = "Radar offline";
+      }
+    }
+
+    function showRadarFrame(idx) {
+      if (!radarMap || !radarFrames.length) return;
+      const frame = radarFrames[idx];
+      if (radarLayer) radarMap.removeLayer(radarLayer);
+      radarLayer = L.tileLayer(frame.url, {
+        opacity: 0.65,
+        maxNativeZoom: 7,
+        zIndex: 10
+      }).addTo(radarMap);
+      document.getElementById("radar-frame-label").textContent = `Frame: ${frame.timeStr}`;
+    }
+
+    function startRadarLoop() {
+      clearInterval(radarTimer);
+      if (!radarPlaying || !radarFrames.length) return;
+      radarTimer = setInterval(() => {
+        radarFrameIdx = (radarFrameIdx + 1) % radarFrames.length;
+        showRadarFrame(radarFrameIdx);
+      }, 850);
+    }
+
+    document.getElementById("radar-play-btn").addEventListener("click", () => {
+      radarPlaying = !radarPlaying;
+      document.getElementById("radar-play-btn").textContent = radarPlaying ? "⏸️ Pause Loop" : "▶️ Play Loop";
+      if (radarPlaying) startRadarLoop();
+      else clearInterval(radarTimer);
+    });
+
+    // =========================================================================
+    // NOTE 8: MASCOTS, PARTICLES, SOLAR ARC, AIR QUALITY & FORECAST RENDERERS
+    // =========================================================================
     const MASCOTS = {
-      sunny: {
-        title: "Cool-Guy Sun",
-        caption: "\"Sunglasses on, UV rays blazing. Don't forget SPF 50!\"",
-        svg: `
-          <svg viewBox="0 0 140 140" class="w-32 h-32 anim-float">
-            <g stroke="#fbbf24" stroke-width="6" stroke-linecap="round">
-              <line x1="70" y1="8" x2="70" y2="24"/><line x1="70" y1="116" x2="70" y2="132"/>
-              <line x1="8" y1="70" x2="24" y2="70"/><line x1="116" y1="70" x2="132" y2="70"/>
-              <line x1="26" y1="26" x2="38" y2="38"/><line x1="102" y1="102" x2="114" y2="114"/>
-              <line x1="114" y1="26" x2="102" y2="38"/><line x1="38" y1="102" x2="26" y2="114"/>
-            </g>
-            <circle cx="70" cy="70" r="38" fill="#f59e0b"/>
-            <circle cx="70" cy="70" r="33" fill="#fbbf24"/>
-            <!-- Sunglasses -->
-            <rect x="44" y="56" width="22" height="14" rx="4" fill="#0f172a"/>
-            <rect x="74" y="56" width="22" height="14" rx="4" fill="#0f172a"/>
-            <line x1="66" y1="61" x2="74" y2="61" stroke="#0f172a" stroke-width="3"/>
-            <path d="M56 82 Q70 94 84 82" stroke="#78350f" stroke-width="4" fill="none" stroke-linecap="round"/>
-            <!-- Sweat Drop -->
-            <path class="anim-sweat" d="M104 48 Q109 58 104 62 Q99 58 104 48 Z" fill="#38bdf8"/>
-          </svg>`
-      },
-      rainy: {
-        title: "Dramatic Sobbing Cloud",
-        caption: "\"I'm not crying, you're crying! Actually, yes, I am flooding the street.\"",
-        svg: `
-          <svg viewBox="0 0 140 140" class="w-32 h-32 anim-float">
-            <path d="M38 88 H104 A22 22 0 0 0 100 45 A28 28 0 0 0 47 38 A24 24 0 0 0 38 88 Z" fill="#94a3b8"/>
-            <path d="M40 84 H102 A20 20 0 0 0 98 46 A25 25 0 0 0 49 40 A21 21 0 0 0 40 84 Z" fill="#cbd5e1"/>
-            <!-- Sad Eyes -->
-            <circle cx="57" cy="60" r="4" fill="#1e293b"/>
-            <circle cx="83" cy="60" r="4" fill="#1e293b"/>
-            <path d="M60 76 Q70 67 80 76" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-            <!-- Waterfall Tears -->
-            <rect class="anim-tear" x="54" y="65" width="5" height="18" rx="2.5" fill="#38bdf8"/>
-            <rect class="anim-tear" x="81" y="65" width="5" height="18" rx="2.5" fill="#38bdf8"/>
-          </svg>`
-      },
-      storm: {
-        title: "Allergic Thundercloud",
-        caption: "\"Ah... ah... AH-CHOO! Sorry about that 1.21 gigawatt sneeze.\"",
-        svg: `
-          <svg viewBox="0 0 140 140" class="w-32 h-32 anim-float">
-            <path d="M36 84 H106 A22 22 0 0 0 102 42 A28 28 0 0 0 46 35 A24 24 0 0 0 36 84 Z" fill="#334155"/>
-            <path d="M50 54 L62 60 L50 66" stroke="#f8fafc" stroke-width="3" fill="none" stroke-linecap="round"/>
-            <path d="M90 54 L78 60 L90 66" stroke="#f8fafc" stroke-width="3" fill="none" stroke-linecap="round"/>
-            <ellipse cx="70" cy="72" rx="8" ry="6" fill="#0f172a"/>
-            <!-- Lightning Sneeze -->
-            <polygon class="anim-bolt" points="72,82 58,104 70,104 62,128 88,98 74,98" fill="#facc15"/>
-          </svg>`
-      },
-      snow: {
-        title: "Chattering Snowman",
-        caption: "\"B-b-b-bring a heavy coat! My carrot nose is practically an icicle.\"",
-        svg: `
-          <svg viewBox="0 0 140 140" class="w-32 h-32 anim-shiver">
-            <circle cx="70" cy="96" r="28" fill="#f8fafc"/>
-            <circle cx="70" cy="54" r="20" fill="#ffffff"/>
-            <!-- Scarf -->
-            <rect x="52" y="70" width="36" height="8" rx="4" fill="#ef4444"/>
-            <rect x="76" y="74" width="8" height="20" rx="3" fill="#dc2626"/>
-            <circle cx="63" cy="49" r="3" fill="#0f172a"/>
-            <circle cx="77" cy="49" r="3" fill="#0f172a"/>
-            <!-- Carrot Nose -->
-            <polygon points="70,53 88,57 70,60" fill="#f97316"/>
-            <path d="M60 63 L64 61 L68 63 L72 61 L76 63 L80 61" stroke="#0f172a" stroke-width="2" fill="none"/>
-          </svg>`
-      },
-      windy: {
-        title: "Gusty Gale Cloud",
-        caption: "\"Hold onto your hats, umbrellas, and questionable hairpieces!\"",
-        svg: `
-          <svg viewBox="0 0 140 140" class="w-32 h-32 anim-float">
-            <path d="M34 84 H98 A20 20 0 0 0 94 45 A26 26 0 0 0 44 38 A22 22 0 0 0 34 84 Z" fill="#e2e8f0"/>
-            <!-- Flying Toupee -->
-            <path class="anim-toupee" d="M52 24 Q70 10 88 24 Q70 28 52 24 Z" fill="#78350f"/>
-            <circle cx="58" cy="56" r="3.5" fill="#0f172a"/>
-            <circle cx="76" cy="56" r="3.5" fill="#0f172a"/>
-            <circle cx="84" cy="68" r="5" fill="#0f172a"/>
-            <path d="M94 68 H126 M98 76 H132" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
-          </svg>`
-      },
-      cloudy: {
-        title: "Daydreaming Cumulus",
-        caption: "\"Just floating around blocking the sun and looking like a giant marshmallow.\"",
-        svg: `
-          <svg viewBox="0 0 140 140" class="w-32 h-32 anim-float">
-            <path d="M36 88 H106 A23 23 0 0 0 102 44 A29 29 0 0 0 46 37 A24 24 0 0 0 36 88 Z" fill="#e2e8f0"/>
-            <circle cx="58" cy="60" r="4" fill="#1e293b"/>
-            <circle cx="84" cy="60" r="4" fill="#1e293b"/>
-            <path d="M62 72 Q71 79 80 72" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-          </svg>`
-      }
+      sunny: { title: "Cool-Guy Sun", caption: "\"Sunglasses on, UV rays blazing. Don't forget SPF 50!\"", svg: `<svg viewBox="0 0 140 140" class="w-24 h-24 anim-float"><g stroke="#fbbf24" stroke-width="6" stroke-linecap="round"><line x1="70" y1="8" x2="70" y2="24"/><line x1="70" y1="116" x2="70" y2="132"/><line x1="8" y1="70" x2="24" y2="70"/><line x1="116" y1="70" x2="132" y2="70"/><line x1="26" y1="26" x2="38" y2="38"/><line x1="102" y1="102" x2="114" y2="114"/><line x1="114" y1="26" x2="102" y2="38"/><line x1="38" y1="102" x2="26" y2="114"/></g><circle cx="70" cy="70" r="38" fill="#f59e0b"/><circle cx="70" cy="70" r="33" fill="#fbbf24"/><rect x="44" y="56" width="22" height="14" rx="4" fill="#0f172a"/><rect x="74" y="56" width="22" height="14" rx="4" fill="#0f172a"/><line x1="66" y1="61" x2="74" y2="61" stroke="#0f172a" stroke-width="3"/><path d="M56 82 Q70 94 84 82" stroke="#78350f" stroke-width="4" fill="none" stroke-linecap="round"/><path class="anim-sweat" d="M104 48 Q109 58 104 62 Q99 58 104 48 Z" fill="#38bdf8"/></svg>` },
+      rainy: { title: "Dramatic Sobbing Cloud", caption: "\"I'm not crying, you're crying! Actually, yes, I am flooding the street.\"", svg: `<svg viewBox="0 0 140 140" class="w-24 h-24 anim-float"><path d="M38 88 H104 A22 22 0 0 0 100 45 A28 28 0 0 0 47 38 A24 24 0 0 0 38 88 Z" fill="#94a3b8"/><path d="M40 84 H102 A20 20 0 0 0 98 46 A25 25 0 0 0 49 40 A21 21 0 0 0 40 84 Z" fill="#cbd5e1"/><circle cx="57" cy="60" r="4" fill="#1e293b"/><circle cx="83" cy="60" r="4" fill="#1e293b"/><path d="M60 76 Q70 67 80 76" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/><rect class="anim-tear" x="54" y="65" width="5" height="18" rx="2.5" fill="#38bdf8"/><rect class="anim-tear" x="81" y="65" width="5" height="18" rx="2.5" fill="#38bdf8"/></svg>` },
+      storm: { title: "Allergic Thundercloud", caption: "\"Ah... ah... AH-CHOO! Sorry about that 1.21 gigawatt sneeze.\"", svg: `<svg viewBox="0 0 140 140" class="w-24 h-24 anim-float"><path d="M36 84 H106 A22 22 0 0 0 102 42 A28 28 0 0 0 46 35 A24 24 0 0 0 36 84 Z" fill="#334155"/><path d="M50 54 L62 60 L50 66" stroke="#f8fafc" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M90 54 L78 60 L90 66" stroke="#f8fafc" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="70" cy="72" rx="8" ry="6" fill="#0f172a"/><polygon class="anim-bolt" points="72,82 58,104 70,104 62,128 88,98 74,98" fill="#facc15"/></svg>` },
+      snow: { title: "Chattering Snowman", caption: "\"B-b-b-bring a heavy coat! My carrot nose is practically an icicle.\"", svg: `<svg viewBox="0 0 140 140" class="w-24 h-24 anim-shiver"><circle cx="70" cy="96" r="28" fill="#f8fafc"/><circle cx="70" cy="54" r="20" fill="#ffffff"/><rect x="52" y="70" width="36" height="8" rx="4" fill="#ef4444"/><rect x="76" y="74" width="8" height="20" rx="3" fill="#dc2626"/><circle cx="63" cy="49" r="3" fill="#0f172a"/><circle cx="77" cy="49" r="3" fill="#0f172a"/><polygon points="70,53 88,57 70,60" fill="#f97316"/><path d="M60 63 L64 61 L68 63 L72 61 L76 63 L80 61" stroke="#0f172a" stroke-width="2" fill="none"/></svg>` },
+      windy: { title: "Gusty Gale Cloud", caption: "\"Hold onto your hats, umbrellas, and questionable hairpieces!\"", svg: `<svg viewBox="0 0 140 140" class="w-24 h-24 anim-float"><path d="M34 84 H98 A20 20 0 0 0 94 45 A26 26 0 0 0 44 38 A22 22 0 0 0 34 84 Z" fill="#e2e8f0"/><path class="anim-toupee" d="M52 24 Q70 10 88 24 Q70 28 52 24 Z" fill="#78350f"/><circle cx="58" cy="56" r="3.5" fill="#0f172a"/><circle cx="76" cy="56" r="3.5" fill="#0f172a"/><circle cx="84" cy="68" r="5" fill="#0f172a"/><path d="M94 68 H126 M98 76 H132" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/></svg>` },
+      cloudy: { title: "Daydreaming Cumulus", caption: "\"Just floating around blocking the sun and looking like a giant marshmallow.\"", svg: `<svg viewBox="0 0 140 140" class="w-24 h-24 anim-float"><path d="M36 88 H106 A23 23 0 0 0 102 44 A29 29 0 0 0 46 37 A24 24 0 0 0 36 88 Z" fill="#e2e8f0"/><circle cx="58" cy="60" r="4" fill="#1e293b"/><circle cx="84" cy="60" r="4" fill="#1e293b"/><path d="M62 72 Q71 79 80 72" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>` }
     };
 
-    // --- Canvas Particle System ---
     const canvas = document.getElementById("weather-canvas");
     const ctx = canvas.getContext("2d");
     let particles = [];
     let currentParticleMode = "sunny";
-
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
     window.addEventListener("resize", resizeCanvas);
     resizeCanvas();
 
@@ -602,39 +1225,25 @@
         });
       }
     }
-
     function animateParticles() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       particles.forEach((p) => {
         if (currentParticleMode === "rainy" || currentParticleMode === "storm") {
           ctx.strokeStyle = "rgba(147, 197, 253, 0.45)";
           ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x + p.vx * 2, p.y + p.len);
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.vx * 2, p.y + p.len); ctx.stroke();
         } else if (currentParticleMode === "snow") {
           ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
         } else if (currentParticleMode === "windy") {
           ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
           ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x + 35, p.y);
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 35, p.y); ctx.stroke();
         } else {
           ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * 1.4, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 1.4, 0, Math.PI * 2); ctx.fill();
         }
-
-        p.x += p.vx;
-        p.y += p.vy;
-
+        p.x += p.vx; p.y += p.vy;
         if (p.y > canvas.height) { p.y = -10; p.x = Math.random() * canvas.width; }
         if (p.y < -15) { p.y = canvas.height + 10; }
         if (p.x > canvas.width) { p.x = -20; }
@@ -644,7 +1253,6 @@
     }
     animateParticles();
 
-    // --- Weather Code Helpers ---
     function describeWMO(code) {
       if (code === 0) return "Clear Sky";
       if ([1, 2].includes(code)) return "Partly Cloudy";
@@ -656,7 +1264,6 @@
       if ([95, 96, 99].includes(code)) return "Thunderstorm";
       return "Variable Sky";
     }
-
     function wmoEmoji(code, isDay = 1) {
       if (code === 0) return isDay ? "☀️" : "🌙";
       if ([1, 2].includes(code)) return isDay ? "⛅" : "☁️";
@@ -667,91 +1274,140 @@
       if ([95, 96, 99].includes(code)) return "⛈️";
       return "🌤️";
     }
-
-    function formatTemp(tempF) {
-      return useFahrenheit ? `${Math.round(tempF)}°` : `${Math.round(((tempF - 32) * 5) / 9)}°`;
-    }
-
-    function formatSpeed(mph) {
-      return useFahrenheit ? `${Math.round(mph)} mph` : `${Math.round(mph * 1.60934)} km/h`;
-    }
-
-    function getTimeOfDayLabel(isoString) {
-      const hour = new Date(isoString).getHours();
-      if (hour >= 5 && hour < 12) return "Morning";
-      if (hour >= 12 && hour < 17) return "Afternoon";
-      if (hour >= 17 && hour < 21) return "Evening";
+    function formatTemp(tempF) { return useFahrenheit ? `${Math.round(tempF)}°` : `${Math.round(((tempF - 32) * 5) / 9)}°`; }
+    function formatSpeed(mph) { return useFahrenheit ? `${Math.round(mph)} mph` : `${Math.round(mph * 1.60934)} km/h`; }
+    function getTimeOfDayLabel(iso) {
+      const h = new Date(iso).getHours();
+      if (h >= 5 && h < 12) return "Morning";
+      if (h >= 12 && h < 17) return "Afternoon";
+      if (h >= 17 && h < 21) return "Evening";
       return "Night";
     }
+    function formatClock(iso) { return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); }
 
-    // --- Joke Correlation Engine ---
-    function selectCorrelatedJokes(code, tempF, humidity, windMph, isDay, timeOfDay) {
-      let key = "sunny_day";
+    function renderSolarArc(currentIso, sunriseIso, sunsetIso) {
+      if (!sunriseIso || !sunsetIso) return;
+      const nowMs = new Date(currentIso).getTime();
+      const riseMs = new Date(sunriseIso).getTime();
+      const setMs = new Date(sunsetIso).getTime();
+      document.getElementById("sunrise-time").textContent = formatClock(sunriseIso);
+      document.getElementById("sunset-time").textContent = formatClock(sunsetIso);
 
-      if ([95, 96, 99].includes(code)) key = "storm";
-      else if ([71, 73, 75, 77, 85, 86].includes(code) || tempF <= 34) key = "snow";
-      else if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) key = "rainy";
-      else if ([51, 53, 55, 56, 57].includes(code)) key = "drizzle";
-      else if ([45, 48].includes(code)) key = "foggy";
-      else if (windMph >= 20) key = "windy";
-      else if (tempF >= 88) key = "scorching";
-      else if (humidity >= 80 && tempF >= 68) key = "humid";
-      else if (code === 3) key = "overcast";
-      else if ([1, 2].includes(code)) key = "partly_cloudy";
-      else if (!isDay) key = "clear_night";
-      else key = "sunny_day";
+      const totalMins = Math.max(1, Math.round((setMs - riseMs) / 60000));
+      document.getElementById("daylight-duration").textContent = `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
 
-      const bank = JOKE_BANKS[key];
-      currentJokePool = bank.jokes;
-      jokeIndex = 0;
+      const clamped = Math.min(1, Math.max(0, (nowMs - riseMs) / Math.max(1, setMs - riseMs)));
+      const angle = Math.PI * (1 - clamped);
+      const cx = 150 + 120 * Math.cos(angle);
+      const cy = 115 - 100 * Math.sin(angle);
+      document.getElementById("solar-orb").setAttribute("transform", `translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`);
+      document.getElementById("solar-progress-arc").setAttribute("stroke-dashoffset", (350 * (1 - clamped)).toFixed(1));
 
-      const conditionText = describeWMO(code);
-      document.getElementById("joke-topic").textContent = `Topic: ${bank.label}`;
-      document.getElementById("correlation-badge").textContent =
-        `Matched to: ${conditionText} (${formatTemp(tempF)}) • ${timeOfDay}`;
-
-      renderCurrentJoke();
+      const goldenStart = setMs - 3600000;
+      const badge = document.getElementById("golden-hour-badge");
+      if (nowMs >= goldenStart && nowMs <= setMs) {
+        badge.textContent = `✨ Golden Hour Now (${Math.max(1, Math.round((setMs - nowMs) / 60000))}m left)`;
+      } else if (nowMs < goldenStart && nowMs >= riseMs) {
+        const diff = Math.round((goldenStart - nowMs) / 60000);
+        badge.textContent = `📸 Golden Hour in ${Math.floor(diff / 60) > 0 ? Math.floor(diff / 60) + "h " : ""}${diff % 60}m`;
+      } else {
+        badge.textContent = `🌙 Night • Next Sunrise ${formatClock(sunriseIso)}`;
+      }
     }
 
-    function renderCurrentJoke() {
-      if (!currentJokePool.length) return;
-      const joke = currentJokePool[jokeIndex % currentJokePool.length];
-      document.getElementById("joke-setup").textContent = joke.setup;
-      document.getElementById("joke-punchline").textContent = joke.punchline;
+    function renderAirQualityAndPollen(airData) {
+      if (!airData?.current) return;
+      const c = airData.current;
+      const aqi = c.us_aqi ?? 0;
+      document.getElementById("aq-us-aqi").textContent = aqi;
+      document.getElementById("aq-pm25").innerHTML = `${(c.pm2_5 ?? 0).toFixed(1)} <span class="text-xs font-normal text-slate-300">µg/m³</span>`;
+      document.getElementById("aq-ozone").innerHTML = `${Math.round(c.ozone ?? 0)} <span class="text-xs font-normal text-slate-300">µg/m³</span>`;
+
+      let label = "Good", cls = "bg-emerald-500/25 border-emerald-400/40 text-emerald-200";
+      if (aqi > 150) { label = "Unhealthy"; cls = "bg-rose-500/25 border-rose-400/40 text-rose-200"; }
+      else if (aqi > 100) { label = "Sensitive"; cls = "bg-orange-500/25 border-orange-400/40 text-orange-200"; }
+      else if (aqi > 50) { label = "Moderate"; cls = "bg-amber-500/25 border-amber-400/40 text-amber-200"; }
+
+      const pill = document.getElementById("aqi-status-pill");
+      pill.className = `px-3.5 py-1 rounded-full border text-xs font-bold ${cls}`;
+      pill.textContent = `US AQI: ${aqi} (${label})`;
+
+      const fmt = (v) => (v === null || v === undefined ? "0.0" : v.toFixed(1));
+      document.getElementById("pollen-grass").textContent = fmt(c.grass_pollen);
+      document.getElementById("pollen-birch").textContent = fmt(c.birch_pollen);
+      document.getElementById("pollen-ragweed").textContent = fmt(c.ragweed_pollen);
+      document.getElementById("pollen-alder").textContent = fmt(c.alder_pollen);
+      document.getElementById("pollen-olive").textContent = fmt(c.olive_pollen);
+      document.getElementById("pollen-mugwort").textContent = fmt(c.mugwort_pollen);
     }
 
-    document.getElementById("next-joke-btn").addEventListener("click", () => {
-      jokeIndex++;
-      renderCurrentJoke();
+    function renderSavedCities() {
+      document.getElementById("saved-cities-list").innerHTML = savedCities
+        .map((city, i) => {
+          const isCur = Math.abs(city.lat - currentLocation.lat) < 0.05 && Math.abs(city.lon - currentLocation.lon) < 0.05;
+          return `<div class="shrink-0 inline-flex items-center rounded-full border ${isCur ? "bg-white text-slate-900 border-white font-bold" : "bg-white/10 hover:bg-white/20 text-white border-white/15"} text-xs transition"><button onclick="loadSavedCity(${i})" class="pl-3 pr-2 py-1.5">📍 ${city.name}</button><button onclick="removeSavedCity(${i})" class="pr-2.5 pl-1 py-1.5 opacity-60 hover:opacity-100">×</button></div>`;
+        })
+        .join("");
+    }
+    window.loadSavedCity = (i) => { if (savedCities[i]) { activeOverrideMode = "live"; updateModeButtons(); loadAllLocationData(savedCities[i].lat, savedCities[i].lon, savedCities[i].name, savedCities[i].country); } };
+    window.removeSavedCity = (i) => { savedCities.splice(i, 1); localStorage.setItem("sky weather_saved_cities", JSON.stringify(savedCities)); renderSavedCities(); populateCompareDropdown(); };
+    document.getElementById("save-current-btn").addEventListener("click", () => {
+      if (!savedCities.some((c) => Math.abs(c.lat - currentLocation.lat) < 0.05 && Math.abs(c.lon - currentLocation.lon) < 0.05)) {
+        savedCities.unshift({ ...currentLocation });
+        localStorage.setItem("sky weather_saved_cities", JSON.stringify(savedCities));
+        renderSavedCities();
+        populateCompareDropdown();
+      }
     });
 
-    document.getElementById("copy-joke-btn").addEventListener("click", () => {
-      const setup = document.getElementById("joke-setup").textContent;
-      const punchline = document.getElementById("joke-punchline").textContent;
-      navigator.clipboard.writeText(`${setup} ${punchline}`);
-      const btn = document.getElementById("copy-joke-btn");
-      btn.textContent = "✅ Copied!";
-      setTimeout(() => (btn.textContent = "📋 Copy"), 1500);
+    const comparePanel = document.getElementById("compare-panel");
+    const compareSelect = document.getElementById("compare-select");
+    function populateCompareDropdown() {
+      compareSelect.innerHTML = `<option value="">Choose a pinned city to compare...</option>` + savedCities.map((c, idx) => `<option value="${idx}">${c.name}, ${c.country}</option>`).join("");
+    }
+    document.getElementById("compare-toggle").addEventListener("click", () => {
+      comparePanel.classList.toggle("hidden");
+      if (!comparePanel.classList.contains("hidden")) {
+        populateCompareDropdown();
+        if (!compareTargetCity && savedCities.length > 1) {
+          loadComparisonCity(savedCities.find((c) => c.name !== currentLocation.name) || savedCities[0]);
+        } else renderComparisonCards();
+      }
     });
+    document.getElementById("close-compare-btn").addEventListener("click", () => comparePanel.classList.add("hidden"));
+    compareSelect.addEventListener("change", (e) => { if (e.target.value !== "") loadComparisonCity(savedCities[Number(e.target.value)]); });
+    async function loadComparisonCity(city) {
+      compareTargetCity = city;
+      const [wRes, aRes] = await Promise.all([
+        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`),
+        fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${city.lat}&longitude=${city.lon}&current=us_aqi`)
+      ]);
+      compareWeatherData = await wRes.json();
+      compareAirData = await aRes.json();
+      renderComparisonCards();
+    }
+    function renderComparisonCards() {
+      const build = (loc, w, a, tag) => !loc || !w?.current
+        ? `<div class="bg-white/10 rounded-2xl p-4 flex items-center justify-center text-sm text-slate-300">Select a city above</div>`
+        : `<div class="bg-slate-950/40 border border-white/15 rounded-2xl p-4"><div class="flex items-center justify-between mb-2"><span class="text-[11px] uppercase font-bold text-sky-300">${tag}</span><span class="text-xs px-2.5 py-0.5 rounded-full bg-white/10">US AQI: ${a?.current?.us_aqi ?? "--"}</span></div><div class="flex items-center justify-between"><div><h4 class="text-xl font-bold">${loc.name}</h4><p class="text-xs text-slate-300">${wmoEmoji(w.current.weather_code, w.current.is_day)} ${describeWMO(w.current.weather_code)}</p></div><div class="text-right"><p class="text-3xl font-extrabold">${formatTemp(w.current.temperature_2m)}</p><p class="text-xs text-slate-300">Feels ${formatTemp(w.current.apparent_temperature)}</p></div></div></div>`;
+      document.getElementById("compare-grid").innerHTML = build(currentLocation, currentWeatherData, currentAirData, "Active") + build(compareTargetCity, compareWeatherData, compareAirData, "Challenger");
+    }
 
-    // --- Visual Theme & Mascot Renderer ---
     function applyVisualMode(mode, isDay = 1) {
-      const body = document.body;
-      body.className = "";
+      document.body.className = "";
+      if (mode === "storm") document.body.classList.add("theme-storm");
+      else if (mode === "rainy") document.body.classList.add("theme-rainy");
+      else if (mode === "snow") document.body.classList.add("theme-snow");
+      else if (mode === "windy") document.body.classList.add("theme-windy");
+      else if (mode === "cloudy") document.body.classList.add("theme-cloudy");
+      else document.body.classList.add(isDay ? "theme-sunny" : "theme-night");
 
-      if (mode === "storm") body.classList.add("theme-storm");
-      else if (mode === "rainy") body.classList.add("theme-rainy");
-      else if (mode === "snow") body.classList.add("theme-snow");
-      else if (mode === "windy") body.classList.add("theme-windy");
-      else if (mode === "cloudy") body.classList.add("theme-cloudy");
-      else body.classList.add(isDay ? "theme-sunny" : "theme-night");
-
-      const mascot = MASCOTS[mode] || MASCOTS.sunny;
-      document.getElementById("mascot-container").innerHTML = mascot.svg;
-      document.getElementById("mascot-title").textContent = mascot.title;
-      document.getElementById("mascot-caption").textContent = mascot.caption;
-
+      const m = MASCOTS[mode] || MASCOTS.sunny;
+      document.getElementById("mascot-container").innerHTML = m.svg;
+      document.getElementById("mascot-title").textContent = m.title;
+      document.getElementById("mascot-caption").textContent = m.caption;
       initParticles(mode);
+      soundEngine.playSoundscape(mode);
     }
 
     function deriveModeFromWeather(code, windMph, tempF) {
@@ -763,29 +1419,19 @@
       return "sunny";
     }
 
-    // --- Render Full Weather UI ---
     function renderDashboard() {
       if (!currentWeatherData) return;
       const { current, hourly, daily } = currentWeatherData;
-
-      const tempF = current.temperature_2m;
-      const feelsF = current.apparent_temperature;
-      const humidity = current.relative_humidity_2m;
-      const windMph = current.wind_speed_10m;
-      const pressure = current.surface_pressure;
-      const code = current.weather_code;
-      const isDay = current.is_day;
+      const tempF = current.temperature_2m, feelsF = current.apparent_temperature;
+      const humidity = current.relative_humidity_2m, windMph = current.wind_speed_10m;
+      const pressure = current.surface_pressure, code = current.weather_code, isDay = current.is_day;
       const timeOfDay = getTimeOfDayLabel(current.time);
 
-      // Current hour index for UV, Rain %, Visibility
-      const currentHourIndex = hourly.time.findIndex((t) => t.slice(0, 13) === current.time.slice(0, 13));
-      const idx = currentHourIndex >= 0 ? currentHourIndex : 0;
+      const hIdx = hourly.time.findIndex((t) => t.slice(0, 13) === current.time.slice(0, 13));
+      const idx = hIdx >= 0 ? hIdx : 0;
       const uv = hourly.uv_index[idx] ?? 0;
       const rainProb = hourly.precipitation_probability[idx] ?? 0;
       const visMeters = hourly.visibility[idx] ?? 16093;
-      const visText = useFahrenheit
-        ? `${(visMeters / 1609.34).toFixed(1)} mi`
-        : `${(visMeters / 1000).toFixed(1)} km`;
 
       document.getElementById("location-name").textContent = `${currentLocation.name}, ${currentLocation.country}`;
       document.getElementById("local-time").textContent = `Local Time: ${current.time.replace("T", " • ")} (${timeOfDay})`;
@@ -798,186 +1444,143 @@
       document.getElementById("metric-uv").textContent = uv.toFixed(1);
       document.getElementById("metric-rain").textContent = `${rainProb}%`;
       document.getElementById("metric-pressure").textContent = `${Math.round(pressure)} hPa`;
-      document.getElementById("metric-visibility").textContent = visText;
+      document.getElementById("metric-visibility").textContent = useFahrenheit ? `${(visMeters / 1609.34).toFixed(1)} mi` : `${(visMeters / 1000).toFixed(1)} km`;
 
-      // Visual & Joke Sync
+      renderWeatherAlert(code, tempF, windMph, uv);
+      renderTrendChart(hourly, idx);
+      renderSolarArc(current.time, daily.sunrise?.[0], daily.sunset?.[0]);
+      renderAirQualityAndPollen(currentAirData);
+      renderSavedCities();
+      if (!comparePanel.classList.contains("hidden")) renderComparisonCards();
+
       if (activeOverrideMode === "live") {
-        const derivedMode = deriveModeFromWeather(code, windMph, tempF);
-        applyVisualMode(derivedMode, isDay);
+        applyVisualMode(deriveModeFromWeather(code, windMph, tempF), isDay);
         selectCorrelatedJokes(code, tempF, humidity, windMph, isDay, timeOfDay);
       } else {
-        const simulatedMap = {
-          sunny: { code: 0, tempF: 82, humidity: 40, windMph: 6, isDay: 1 },
-          rainy: { code: 63, tempF: 60, humidity: 88, windMph: 11, isDay: 1 },
-          storm: { code: 95, tempF: 64, humidity: 92, windMph: 24, isDay: 1 },
-          snow: { code: 73, tempF: 26, humidity: 78, windMph: 10, isDay: 1 },
-          windy: { code: 2, tempF: 66, humidity: 48, windMph: 28, isDay: 1 },
-          cloudy: { code: 3, tempF: 65, humidity: 62, windMph: 9, isDay: 1 }
+        const simMap = {
+          sunny: { code: 0, tempF: 82, humidity: 40, windMph: 6 },
+          rainy: { code: 63, tempF: 60, humidity: 88, windMph: 11 },
+          storm: { code: 95, tempF: 64, humidity: 92, windMph: 24 },
+          snow: { code: 73, tempF: 26, humidity: 78, windMph: 10 },
+          windy: { code: 2, tempF: 66, humidity: 48, windMph: 28 },
+          cloudy: { code: 3, tempF: 65, humidity: 62, windMph: 9 }
         };
-        const sim = simulatedMap[activeOverrideMode];
+        const sim = simMap[activeOverrideMode];
         applyVisualMode(activeOverrideMode, 1);
         selectCorrelatedJokes(sim.code, sim.tempF, sim.humidity, sim.windMph, 1, "Preview Mode");
       }
 
-      // Hourly Strip (Next 24 Hours)
-      const hourlyContainer = document.getElementById("hourly-list");
-      hourlyContainer.innerHTML = "";
-      for (let i = idx; i < Math.min(idx + 24, hourly.time.length); i++) {
-        const hTime = hourly.time[i].slice(11, 16);
-        const hTemp = formatTemp(hourly.temperature_2m[i]);
-        const hCode = hourly.weather_code[i];
-        const hProb = hourly.precipitation_probability[i];
-        hourlyContainer.innerHTML += `
-          <div class="shrink-0 w-24 bg-white/10 border border-white/10 rounded-2xl p-3 text-center">
-            <p class="text-xs text-slate-300 font-medium">${i === idx ? "Now" : hTime}</p>
-            <div class="text-2xl my-1.5">${wmoEmoji(hCode, 1)}</div>
-            <p class="text-base font-bold">${hTemp}</p>
-            <p class="text-[11px] text-sky-300 mt-0.5">💧 ${hProb}%</p>
-          </div>
-        `;
-      }
+      document.getElementById("hourly-list").innerHTML = Array.from({ length: Math.min(24, hourly.time.length - idx) }, (_, offset) => {
+        const i = idx + offset;
+        return `<div class="shrink-0 w-24 bg-white/10 border border-white/10 rounded-2xl p-3 text-center"><p class="text-xs text-slate-300 font-medium">${offset === 0 ? "Now" : hourly.time[i].slice(11, 16)}</p><div class="text-2xl my-1.5">${wmoEmoji(hourly.weather_code[i], 1)}</div><p class="text-base font-bold">${formatTemp(hourly.temperature_2m[i])}</p><p class="text-[11px] text-sky-300 mt-0.5">💧 ${hourly.precipitation_probability[i]}%</p></div>`;
+      }).join("");
 
-      // 7-Day Forecast
-      const dailyContainer = document.getElementById("daily-list");
-      dailyContainer.innerHTML = "";
-      for (let d = 0; d < daily.time.length; d++) {
-        const dateObj = new Date(daily.time[d] + "T12:00:00");
-        const dayName = d === 0 ? "Today" : dateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-        const dCode = daily.weather_code[d];
-        const maxT = formatTemp(daily.temperature_2m_max[d]);
-        const minT = formatTemp(daily.temperature_2m_min[d]);
-        const dRain = daily.precipitation_probability_max[d];
-
-        dailyContainer.innerHTML += `
-          <div class="py-3 flex items-center justify-between gap-2 text-sm">
-            <span class="font-semibold w-32">${dayName}</span>
-            <span class="flex items-center gap-2 text-slate-200">
-              <span class="text-xl">${wmoEmoji(dCode, 1)}</span>
-              <span class="hidden sm:inline">${describeWMO(dCode)}</span>
-            </span>
-            <span class="text-sky-300 text-xs font-medium">💧 ${dRain}%</span>
-            <div class="font-bold text-right w-24">
-              <span>${maxT}</span>
-              <span class="text-slate-400 font-normal ml-1.5">${minT}</span>
-            </div>
-          </div>
-        `;
-      }
+      document.getElementById("daily-list").innerHTML = daily.time.map((dayStr, d) => {
+        const label = d === 0 ? "Today" : new Date(dayStr + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        return `<div class="py-3 flex items-center justify-between gap-2 text-sm"><span class="font-semibold w-32">${label}</span><span class="flex items-center gap-2 text-slate-200"><span class="text-xl">${wmoEmoji(daily.weather_code[d], 1)}</span><span class="hidden sm:inline">${describeWMO(daily.weather_code[d])}</span></span><span class="text-sky-300 text-xs font-medium">💧 ${daily.precipitation_probability_max[d]}%</span><div class="font-bold text-right w-24"><span>${formatTemp(daily.temperature_2m_max[d])}</span><span class="text-slate-400 font-normal ml-1.5">${formatTemp(daily.temperature_2m_min[d])}</span></div></div>`;
+      }).join("");
     }
 
-    // --- Fetch Open-Meteo Weather ---
-    async function loadWeather(lat, lon, name, country) {
+    async function loadAllLocationData(lat, lon, name, country) {
       currentLocation = { lat, lon, name, country };
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code,visibility,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`;
+      const locEl = document.getElementById("location-name");
+      locEl.textContent = "Loading forecast...";
+      initRadarMap(lat, lon);
+
+      const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code,visibility,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`;
+      const airUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&timezone=auto`;
 
       try {
-        const res = await fetch(url);
-        currentWeatherData = await res.json();
+        const [wRes, aRes] = await Promise.all([fetch(weatherUrl), fetch(airUrl)]);
+        if (!wRes.ok) throw new Error(`HTTP ${wRes.status}`);
+        currentWeatherData = await wRes.json();
+        currentAirData = aRes.ok ? await aRes.json() : null;
+        locEl.onclick = null;
+        locEl.classList.remove("cursor-pointer", "underline");
         renderDashboard();
       } catch (err) {
-        document.getElementById("location-name").textContent = "Network Error — Retry";
+        locEl.textContent = "Network Error — Click to Retry";
+        locEl.classList.add("cursor-pointer", "underline");
+        locEl.onclick = () => loadAllLocationData(lat, lon, name, country);
+        document.getElementById("local-time").textContent = `Could not reach Open-Meteo (${err.message}).`;
       }
     }
 
-    // --- City Search Autocomplete ---
+    // =========================================================================
+    // NOTE 9: SEARCH AUTOCOMPLETE, GPS, PLAYGROUND & KEYBOARD SHORTCUTS
+    // =========================================================================
     const cityInput = document.getElementById("city-input");
     const searchResults = document.getElementById("search-results");
     let searchTimeout = null;
 
     cityInput.addEventListener("input", () => {
       clearTimeout(searchTimeout);
-      const query = cityInput.value.trim();
-      if (query.length < 2) {
-        searchResults.classList.add("hidden");
-        return;
-      }
-
+      const q = cityInput.value.trim();
+      if (q.length < 2) { searchResults.classList.add("hidden"); return; }
       searchTimeout = setTimeout(async () => {
         try {
-          const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=en&format=json`);
+          const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`);
           const data = await res.json();
-          if (!data.results || !data.results.length) {
-            searchResults.innerHTML = `<div class="p-3.5 text-sm text-slate-400">No cities found for "${query}"</div>`;
+          if (!data.results?.length) {
+            searchResults.innerHTML = `<div class="p-3.5 text-sm text-slate-400">No cities found for "${q}"</div>`;
             searchResults.classList.remove("hidden");
             return;
           }
-
-          searchResults.innerHTML = data.results
-            .map(
-              (place) => `
-              <button
-                type="button"
-                class="w-full text-left px-4 py-3 hover:bg-white/10 transition flex items-center justify-between border-b border-white/10 last:border-none"
-                onclick="selectCity(${place.latitude}, ${place.longitude}, '${place.name.replace(/'/g, "\\'")}', '${(place.country || "").replace(/'/g, "\\'")}')"
-              >
-                <div>
-                  <div class="font-bold text-white text-sm">${place.name}</div>
-                  <div class="text-xs text-slate-400">${[place.admin1, place.country].filter(Boolean).join(", ")}</div>
-                </div>
-                <span class="text-xs text-slate-400 font-mono">${place.latitude.toFixed(1)}°, ${place.longitude.toFixed(1)}°</span>
-              </button>
-            `
-            )
-            .join("");
+          searchResults.innerHTML = data.results.map((p) => `<button type="button" class="w-full text-left px-4 py-3 hover:bg-white/10 transition flex items-center justify-between border-b border-white/10 last:border-none" onclick="selectCity(${p.latitude}, ${p.longitude}, '${p.name.replace(/'/g, "\\'")}', '${(p.country || "").replace(/'/g, "\\'")}')"><div><div class="font-bold text-white text-sm">${p.name}</div><div class="text-xs text-slate-400">${[p.admin1, p.country].filter(Boolean).join(", ")}</div></div><span class="text-xs text-slate-400 font-mono">${p.latitude.toFixed(1)}°, ${p.longitude.toFixed(1)}°</span></button>`).join("");
           searchResults.classList.remove("hidden");
-        } catch (e) {
-          console.error(e);
-        }
+        } catch (e) {}
       }, 280);
     });
 
-    window.selectCity = function (lat, lon, name, country) {
+    window.selectCity = (lat, lon, name, country) => {
       cityInput.value = "";
       searchResults.classList.add("hidden");
       activeOverrideMode = "live";
       updateModeButtons();
-      loadWeather(lat, lon, name, country);
+      loadAllLocationData(lat, lon, name, country);
     };
+    document.addEventListener("click", (e) => { if (!e.target.closest(".search-container")) searchResults.classList.add("hidden"); });
 
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest(".search-container")) {
-        searchResults.classList.add("hidden");
-      }
-    });
-
-    // --- Geolocation Button ---
     document.getElementById("geo-btn").addEventListener("click", () => {
-      if (!navigator.geolocation) return alert("Geolocation is not supported by your browser.");
+      if (!navigator.geolocation) return alert("Geolocation is not supported.");
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const { latitude, longitude } = pos.coords;
-          loadWeather(latitude, longitude, "My Location", "GPS");
-        },
-        () => alert("Location permission was denied. Please search for your city manually.")
+        (pos) => loadAllLocationData(pos.coords.latitude, pos.coords.longitude, "My Location", "GPS"),
+        () => alert("Location permission denied. Search by city name instead.")
       );
     });
 
-    // --- Unit Toggle ---
-    document.getElementById("unit-toggle").addEventListener("click", () => {
-      useFahrenheit = !useFahrenheit;
-      renderDashboard();
-    });
+    document.getElementById("unit-toggle").addEventListener("click", () => { useFahrenheit = !useFahrenheit; renderDashboard(); });
 
-    // --- Playground Buttons ---
     function updateModeButtons() {
       document.querySelectorAll(".mode-btn").forEach((btn) => {
-        const isActive = btn.dataset.mode === activeOverrideMode;
-        btn.className = isActive
+        btn.className = btn.dataset.mode === activeOverrideMode
           ? "mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-900 shadow transition"
           : "mode-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition";
       });
     }
-
     document.querySelectorAll(".mode-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeOverrideMode = btn.dataset.mode;
-        updateModeButtons();
-        renderDashboard();
-      });
+      btn.addEventListener("click", () => { activeOverrideMode = btn.dataset.mode; updateModeButtons(); renderDashboard(); });
     });
 
-    // --- Initial Boot ---
-    loadWeather(currentLocation.lat, currentLocation.lon, currentLocation.name, currentLocation.country);
+    // Global Keyboard Shortcuts (ignored when typing inside an input/select)
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        if (e.key === "Escape") document.activeElement.blur();
+        return;
+      }
+      if (e.key === "/") { e.preventDefault(); cityInput.focus(); }
+      else if (e.key.toLowerCase() === "j") { jokeIndex++; renderCurrentJoke(); soundEngine.playRimshot(); }
+      else if (e.key.toLowerCase() === "m") { soundEngine.toggle(); syncAudioButtons(); }
+      else if (e.key.toLowerCase() === "u") { useFahrenheit = !useFahrenheit; renderDashboard(); }
+      else if (e.key.toLowerCase() === "v") { speakForecastAndJoke(); }
+    });
+
+    // --- Initial Startup ---
+    applyVisualMode("sunny", 1);
+    renderSavedCities();
+    populateCompareDropdown();
+    loadAllLocationData(currentLocation.lat, currentLocation.lon, currentLocation.name, currentLocation.country);
   </script>
 </body>
 </html>
