@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    
+    <linearGradient id="skyweatherBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="60%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#1e1b4b" />
+    </linearGradient>
+
+    
+    <radialGradient id="sunGlow" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="55%" stop-color="#facc15" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </radialGradient>
+
+    
+    <linearGradient id="cloudShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#dbeafe" />
+    </linearGradient>
+
+    
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#090d16" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#skyweatherBg)" stroke="rgba(255,255,255,0.28)" stroke-width="2" />
+
+  
+  <g stroke="#fde047" stroke-width="4" stroke-linecap="round" opacity="0.85">
+    <line x1="78" y1="18" x2="78" y2="26" />
+    <line x1="106" y1="30" x2="100" y2="36" />
+    <line x1="114" y1="56" x2="106" y2="56" />
+    <line x1="54" y1="28" x2="60" y2="34" />
+  </g>
+
+  
+  <g filter="url(#softShadow)">
+    <circle cx="80" cy="54" r="23" fill="url(#sunGlow)" stroke="#fef9c3" stroke-width="2" />
+  </g>
+
+  
+  <g filter="url(#softShadow)">
+    <path d="M 28 94
+         H 94
+         A 18 18 0 0 0 91 58
+         A 22 22 0 0 0 51 52
+         A 24 24 0 0 0 28 74
+         A 20 20 0 0 0 28 94 Z" fill="url(#cloudShade)" />
+  </g>
+
+  
+  <path d="M 44 102 L 40 112" stroke="#7dd3fc" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M 62 102 L 58 112" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M 74 104 Q 86 104 88 99" fill="none" stroke="#bae6fd" stroke-width="3" stroke-linecap="round" />
+</svg>

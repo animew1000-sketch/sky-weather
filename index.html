@@ -5,14 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Sky-weather — Live Forecasts, Radar &amp; Air Quality</title>
 
+  <!-- External Detailed Favicon & PWA Icons -->
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link id="pwa-icon" rel="apple-touch-icon" href="./favicon.svg" />
+  <link id="pwa-manifest" rel="manifest" href="" />
+
   <!-- PWA & Mobile Home-Screen Meta Tags -->
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Sky-weather" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link id="pwa-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230ea5e9'/%3E%3Ccircle cx='90' cy='80' r='36' fill='%23fbbf24'/%3E%3Cpath d='M48 125h84a20 20 0 0 0-4-39 26 26 0 0 0-50-7 22 22 0 0 0-30 46z' fill='%23ffffff'/%3E%3C/svg%3E" />
-  <link id="pwa-manifest" rel="manifest" href="" />
 
   <!-- Tailwind CSS & Google Font -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -460,6 +463,7 @@
     // 1. PWA MANIFEST + BLOB SERVICE WORKER FOR OFFLINE FALLBACK
     // =========================================================================
     (function setupPWAAndOfflineWorker() {
+      const iconUrl = new URL("./favicon.svg", window.location.href).href;
       const manifest = {
         name: "Sky-weather",
         short_name: "Sky-weather",
@@ -467,7 +471,7 @@
         display: "standalone",
         background_color: "#0f172a",
         theme_color: "#0ea5e9",
-        icons: [{ src: document.getElementById("pwa-icon").href, sizes: "180x180", type: "image/svg+xml" }]
+        icons: [{ src: iconUrl, sizes: "128x128", type: "image/svg+xml" }]
       };
       const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
       document.getElementById("pwa-manifest").href = URL.createObjectURL(manifestBlob);
@@ -494,9 +498,9 @@
 
       if ("serviceWorker" in navigator) {
         const swCode = `
-          const CACHE = "skyweather-v1";
+          const CACHE = "skyweather-v2";
           self.addEventListener("install", (e) => {
-            e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"]).catch(() => {})));
+            e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./favicon.svg"]).catch(() => {})));
           });
           self.addEventListener("fetch", (e) => {
             if (e.request.method !== "GET") return;
