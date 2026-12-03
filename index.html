@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>sky weather — Live Weather, Radar, Voice & Comedy</title>
+  <title>SkyGiggle — Live Weather, Radar, Voice & Comedy</title>
 
   <!-- PWA & Mobile Home-Screen Meta Tags -->
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="sky weather" />
+  <meta name="apple-mobile-web-app-title" content="SkyGiggle" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link id="pwa-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230ea5e9'/%3E%3Ccircle cx='90' cy='80' r='36' fill='%23fbbf24'/%3E%3Cpath d='M48 125h84a20 20 0 0 0-4-39 26 26 0 0 0-50-7 22 22 0 0 0-30 46z' fill='%23ffffff'/%3E%3C/svg%3E" />
   <link id="pwa-manifest" rel="manifest" href="" />
@@ -135,7 +135,7 @@
             ⛅
           </div>
           <div>
-            <h1 class="text-2xl font-extrabold tracking-tight leading-none">sky weather</h1>
+            <h1 class="text-2xl font-extrabold tracking-tight leading-none">SkyGiggle</h1>
             <p class="text-xs text-sky-200/80 mt-0.5">Live Weather, Radar, Voice &amp; Comedy</p>
           </div>
         </div>
@@ -568,8 +568,8 @@
     // =========================================================================
     (function setupPWAAndOfflineWorker() {
       const manifest = {
-        name: "sky weather Weather & Comedy",
-        short_name: "sky weather",
+        name: "SkyGiggle Weather & Comedy",
+        short_name: "SkyGiggle",
         start_url: ".",
         display: "standalone",
         background_color: "#0f172a",
@@ -602,7 +602,7 @@
       // Register a lightweight Service Worker so static assets are cached offline
       if ("serviceWorker" in navigator) {
         const swCode = `
-          const CACHE = "sky weather-v1";
+          const CACHE = "skygiggle-v1";
           self.addEventListener("install", (e) => {
             e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"]).catch(() => {})));
           });
@@ -833,9 +833,9 @@
       { name: "London", country: "United Kingdom", lat: 51.5072, lon: -0.1276 },
       { name: "New York", country: "United States", lat: 40.7128, lon: -74.0060 }
     ];
-    let savedCities = JSON.parse(localStorage.getItem("sky weather_saved_cities") || "null") || DEFAULT_SAVED;
-    let favoriteJokes = JSON.parse(localStorage.getItem("sky weather_fav_jokes") || "[]");
-    let customJokesByCat = JSON.parse(localStorage.getItem("sky weather_custom_jokes") || "{}");
+    let savedCities = JSON.parse(localStorage.getItem("skygiggle_saved_cities") || "null") || DEFAULT_SAVED;
+    let favoriteJokes = JSON.parse(localStorage.getItem("skygiggle_fav_jokes") || "[]");
+    let customJokesByCat = JSON.parse(localStorage.getItem("skygiggle_custom_jokes") || "{}");
     let compareTargetCity = null;
     let compareWeatherData = null;
     let compareAirData = null;
@@ -946,7 +946,7 @@
 
     window.removeFavorite = function (idx) {
       favoriteJokes.splice(idx, 1);
-      localStorage.setItem("sky weather_fav_jokes", JSON.stringify(favoriteJokes));
+      localStorage.setItem("skygiggle_fav_jokes", JSON.stringify(favoriteJokes));
       renderFavoritesList();
       if (currentJokePool.length) updateFavoriteButtonState(currentJokePool[jokeIndex % currentJokePool.length]);
     };
@@ -957,7 +957,7 @@
       const idx = favoriteJokes.findIndex((f) => f.setup === joke.setup && f.punchline === joke.punchline);
       if (idx >= 0) favoriteJokes.splice(idx, 1);
       else favoriteJokes.unshift(joke);
-      localStorage.setItem("sky weather_fav_jokes", JSON.stringify(favoriteJokes));
+      localStorage.setItem("skygiggle_fav_jokes", JSON.stringify(favoriteJokes));
       updateFavoriteButtonState(joke);
       renderFavoritesList();
     });
@@ -993,7 +993,7 @@
 
       if (!customJokesByCat[cat]) customJokesByCat[cat] = [];
       customJokesByCat[cat].unshift({ setup, punchline });
-      localStorage.setItem("sky weather_custom_jokes", JSON.stringify(customJokesByCat));
+      localStorage.setItem("skygiggle_custom_jokes", JSON.stringify(customJokesByCat));
 
       currentJokePool = getJokesForCategory(cat);
       jokeIndex = 0;
@@ -1350,11 +1350,11 @@
         .join("");
     }
     window.loadSavedCity = (i) => { if (savedCities[i]) { activeOverrideMode = "live"; updateModeButtons(); loadAllLocationData(savedCities[i].lat, savedCities[i].lon, savedCities[i].name, savedCities[i].country); } };
-    window.removeSavedCity = (i) => { savedCities.splice(i, 1); localStorage.setItem("sky weather_saved_cities", JSON.stringify(savedCities)); renderSavedCities(); populateCompareDropdown(); };
+    window.removeSavedCity = (i) => { savedCities.splice(i, 1); localStorage.setItem("skygiggle_saved_cities", JSON.stringify(savedCities)); renderSavedCities(); populateCompareDropdown(); };
     document.getElementById("save-current-btn").addEventListener("click", () => {
       if (!savedCities.some((c) => Math.abs(c.lat - currentLocation.lat) < 0.05 && Math.abs(c.lon - currentLocation.lon) < 0.05)) {
         savedCities.unshift({ ...currentLocation });
-        localStorage.setItem("sky weather_saved_cities", JSON.stringify(savedCities));
+        localStorage.setItem("skygiggle_saved_cities", JSON.stringify(savedCities));
         renderSavedCities();
         populateCompareDropdown();
       }
